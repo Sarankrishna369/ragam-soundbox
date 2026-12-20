@@ -60,45 +60,63 @@ object PaymentParser {
     )
     private val UTR_12_DIGITS = Regex("""\b([0-9]{12})\b""")
 
+    fun isSmsPackage(packageName: String): Boolean {
+        val pkg = packageName.lowercase(Locale.ROOT)
+        return pkg == "sms" ||
+            pkg.contains("messaging") ||
+            pkg.contains("mms") ||
+            pkg.contains("sms")
+    }
+
     fun isKnownUpiOrSmsPackage(packageName: String): Boolean {
         val pkg = packageName.lowercase(Locale.ROOT)
         if (PACKAGE_APP_MAP.containsKey(pkg)) return true
-        return pkg.contains("messaging") || pkg.contains("mms") || pkg.contains("sms") || pkg.contains("samsung.android.messaging") || pkg.contains("google.android.apps.messaging")
+        return isSmsPackage(pkg)
+    }
+
+    private fun slotMatches(
+        pkg: String,
+        combinedLower: String,
+        slot: QrSlot,
+        strictMatch: Boolean
+    ): Boolean {
+        if (slot.appFilter == "none") return false
+
+        val pkgMatch = when (slot.appFilter) {
+            "all_upi" -> PACKAGE_APP_MAP.containsKey(pkg) || isSmsPackage(pkg)
+            "business_only" -> pkg in BUSINESS_PACKAGES
+            "gpay_business" -> pkg == "com.google.android.apps.nbu.paisa.merchant"
+            "phonepe_business" -> pkg == "com.phonepe.app.business"
+            "paytm_business" -> pkg == "com.paytm.business"
+            "gpay" -> pkg == "com.google.android.apps.nbu.paisa.user" || pkg == "com.google.android.apps.nbu.paisa.merchant"
+            "phonepe" -> pkg == "com.phonepe.app" || pkg == "com.phonepe.app.business"
+            "paytm" -> pkg == "net.one97.paytm" || pkg == "com.paytm.business"
+            "bhim" -> pkg == "in.org.npci.upiapp"
+            else -> false
+        }
+        if (!pkgMatch) return false
+
+        if (strictMatch && (slot.vpa.isNotBlank() || slot.merchantName.isNotBlank())) {
+            val vpaHit = slot.vpa.isNotBlank() && combinedLower.contains(slot.vpa.lowercase(Locale.ROOT))
+            val nameHit = slot.merchantName.isNotBlank() && combinedLower.contains(slot.merchantName.lowercase(Locale.ROOT))
+            val isDedicatedBizApp = pkg in BUSINESS_PACKAGES && slot.appFilter in setOf("gpay_business", "phonepe_business", "paytm_business")
+            if (!vpaHit && !nameHit && !isDedicatedBizApp) return false
+        }
+        return true
     }
 
     fun matchesQrFilter(packageName: String, title: String, text: String, filter: QrFilterConfig): Pair<Boolean, String> {
         val pkg = packageName.lowercase(Locale.ROOT)
-        when (filter.appFilter) {
-            "business_only" -> {
-                if (pkg !in BUSINESS_PACKAGES) {
-                    return false to "Filtered out: not a UPI Business app"
-                }
-            }
-            "gpay_business" -> {
-                if (pkg != "com.google.android.apps.nbu.paisa.merchant") {
-                    return false to "Filtered out: waiting only for GPay Business QR"
-                }
-            }
-            "phonepe_business" -> {
-                if (pkg != "com.phonepe.app.business") {
-                    return false to "Filtered out: waiting only for PhonePe Business QR"
-                }
-            }
-            "paytm_business" -> {
-                if (pkg != "com.paytm.business") {
-                    return false to "Filtered out: waiting only for Paytm Business QR"
-                }
-            }
+        if (filter.ignoreBankSms && isSmsPackage(pkg)) {
+            return false to "Ignored Bank SMS (Store QR filter enabled)"
         }
 
-        if (filter.strictMatch && (filter.vpa.isNotBlank() || filter.merchantName.isNotBlank())) {
-            val combined = "$title $text".lowercase(Locale.ROOT)
-            val vpaHit = filter.vpa.isNotBlank() && combined.contains(filter.vpa.lowercase(Locale.ROOT))
-            val nameHit = filter.merchantName.isNotBlank() && combined.contains(filter.merchantName.lowercase(Locale.ROOT))
-            val isSelectedBusinessPkg = filter.appFilter != "all_upi" && pkg in BUSINESS_PACKAGES
-            if (!vpaHit && !nameHit && !isSelectedBusinessPkg) {
-                return false to "Filtered out: notification does not match configured Shop QR (${filter.vpa.ifBlank { filter.merchantName }})"
-            }
+        val combinedLower = "$title $text".lowercase(Locale.ROOT)
+        val match1 = slotMatches(pkg, combinedLower, filter.qr1, filter.strictMatch)
+        val match2 = slotMatches(pkg, combinedLower, filter.qr2, filter.strictMatch)
+
+        if (!match1 && !match2) {
+            return false to "Filtered out: notification does not match QR #1 or QR #2"
         }
         return true to ""
     }

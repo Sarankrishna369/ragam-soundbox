@@ -93,8 +93,11 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
     private lateinit var panelPair: View
 
     private lateinit var llHistoryContainer: LinearLayout
+    private lateinit var cbIgnoreBankSms: CheckBox
     private lateinit var etQrInput: EditText
     private lateinit var spQrAppFilter: Spinner
+    private lateinit var etQr2Input: EditText
+    private lateinit var spQr2AppFilter: Spinner
     private lateinit var cbStrictQr: CheckBox
     private lateinit var tvQrSavedSummary: TextView
 
@@ -107,15 +110,32 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
     private lateinit var tvWebsiteLink: TextView
     private lateinit var tvPairingCode: TextView
 
-    private val qrFilterKeys = listOf("auto", "all_upi", "business_only", "phonepe_business", "gpay_business", "paytm_business")
-    private val qrFilterLabels = listOf(
-        "Auto-detect from QR",
-        "All UPI Apps & Bank SMS",
-        "Business Apps Only (GPay/PhonePe/Paytm Biz)",
-        "PhonePe Business QR Only",
-        "GPay for Business QR Only",
-        "Paytm for Business QR Only"
+    private val qrFilterKeys = listOf(
+        "auto",
+        "business_only",
+        "phonepe_business",
+        "gpay_business",
+        "paytm_business",
+        "gpay",
+        "phonepe",
+        "paytm",
+        "bhim",
+        "all_upi"
     )
+    private val qrFilterLabels = listOf(
+        "Auto-detect from QR link",
+        "Business Apps (GPay/PhonePe/Paytm Biz)",
+        "PhonePe Business QR",
+        "GPay for Business QR",
+        "Paytm for Business QR",
+        "Google Pay (Regular / Biz)",
+        "PhonePe (Regular / Biz)",
+        "Paytm (Regular / Biz)",
+        "BHIM UPI",
+        "All UPI Apps"
+    )
+    private val qr2FilterKeys = listOf("none") + qrFilterKeys
+    private val qr2FilterLabels = listOf("None (Only 1 QR)") + qrFilterLabels
 
     private val voiceLangKeys = listOf("en-IN", "ml", "ml+en-IN", "hi", "ta", "te", "kn")
     private val voiceLangLabels = listOf(
@@ -283,8 +303,11 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
         panelPair = findViewById(R.id.panelPair)
 
         llHistoryContainer = findViewById(R.id.llHistoryContainer)
+        cbIgnoreBankSms = findViewById(R.id.cbIgnoreBankSms)
         etQrInput = findViewById(R.id.etQrInput)
         spQrAppFilter = findViewById(R.id.spQrAppFilter)
+        etQr2Input = findViewById(R.id.etQr2Input)
+        spQr2AppFilter = findViewById(R.id.spQr2AppFilter)
         cbStrictQr = findViewById(R.id.cbStrictQr)
         tvQrSavedSummary = findViewById(R.id.tvQrSavedSummary)
 
@@ -300,6 +323,7 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
 
     private fun setupSpinners() {
         spQrAppFilter.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, qrFilterLabels)
+        spQr2AppFilter.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, qr2FilterLabels)
         spVoiceLang.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, voiceLangLabels)
         spVoicePreset.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, voicePresetLabels)
     }
@@ -433,14 +457,16 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
                 return@setOnClickListener
             }
             val qrCfg = prefs.getQrFilter()
-            val samplePkg = when (qrCfg.appFilter) {
-                "phonepe_business" -> "com.phonepe.app.business"
-                "paytm_business" -> "com.paytm.business"
+            val activeSlot = if (qrCfg.qr1.appFilter != "none") qrCfg.qr1 else qrCfg.qr2
+            val samplePkg = when (activeSlot.appFilter) {
+                "phonepe_business", "phonepe" -> "com.phonepe.app.business"
+                "paytm_business", "paytm" -> "com.paytm.business"
                 "gpay_business", "business_only" -> "com.google.android.apps.nbu.paisa.merchant"
+                "bhim" -> "in.org.npci.upiapp"
                 else -> "com.google.android.apps.nbu.paisa.user"
             }
             val sampleTitle = PaymentParser.detectApp(samplePkg, "", "")
-            val sampleMerchant = qrCfg.merchantName.ifBlank { qrCfg.vpa }
+            val sampleMerchant = activeSlot.merchantName.ifBlank { activeSlot.vpa }
             val sampleText = if (sampleMerchant.isNotBlank()) {
                 "Received ₹150.00 from Rahul Sharma ($sampleMerchant)"
             } else {
@@ -489,9 +515,16 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
         }
 
         findViewById<Button>(R.id.btnSaveQrFilter).setOnClickListener {
-            val raw = etQrInput.text.toString()
-            val selectedKey = qrFilterKeys.getOrElse(spQrAppFilter.selectedItemPosition) { "auto" }
-            val cfg = prefs.saveQrFilter(raw, selectedKey, cbStrictQr.isChecked)
+            val k1 = qrFilterKeys.getOrElse(spQrAppFilter.selectedItemPosition) { "auto" }
+            val k2 = qr2FilterKeys.getOrElse(spQr2AppFilter.selectedItemPosition) { "none" }
+            val cfg = prefs.saveQrFilter(
+                ignoreBankSms = cbIgnoreBankSms.isChecked,
+                strictMatch = cbStrictQr.isChecked,
+                qr1Raw = etQrInput.text.toString(),
+                qr1App = k1,
+                qr2Raw = etQr2Input.text.toString(),
+                qr2App = k2
+            )
             renderQrSummary(cfg)
             toast("Store QR filter saved ✓")
         }
@@ -609,9 +642,12 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
         renderPayments()
 
         val qrCfg = prefs.getQrFilter()
-        etQrInput.setText(qrCfg.rawQrInput)
+        cbIgnoreBankSms.isChecked = qrCfg.ignoreBankSms
+        etQrInput.setText(qrCfg.qr1.rawInput)
+        spQrAppFilter.setSelection(qrFilterKeys.indexOf(qrCfg.qr1.appFilter).coerceAtLeast(0))
+        etQr2Input.setText(qrCfg.qr2.rawInput)
+        spQr2AppFilter.setSelection(qr2FilterKeys.indexOf(qrCfg.qr2.appFilter).coerceAtLeast(0))
         cbStrictQr.isChecked = qrCfg.strictMatch
-        spQrAppFilter.setSelection(qrFilterKeys.indexOf(qrCfg.appFilter).coerceAtLeast(0))
         renderQrSummary(qrCfg)
 
         spVoiceLang.setSelection(voiceLangKeys.indexOf(prefs.language).coerceAtLeast(0))
@@ -689,8 +725,10 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
     }
 
     private fun renderQrSummary(cfg: QrFilterConfig) {
-        val vpaText = cfg.vpa.ifBlank { "Any UPI ID" }
-        tvQrSavedSummary.text = "Active filter: $vpaText (${cfg.appFilter})"
+        val s1 = "${cfg.qr1.appFilter}${if (cfg.qr1.vpa.isNotBlank()) " (${cfg.qr1.vpa})" else ""}"
+        val s2 = if (cfg.qr2.appFilter == "none") "Off" else "${cfg.qr2.appFilter}${if (cfg.qr2.vpa.isNotBlank()) " (${cfg.qr2.vpa})" else ""}"
+        val smsNote = if (cfg.ignoreBankSms) "Bank SMS Ignored" else "Bank SMS Allowed"
+        tvQrSavedSummary.text = "QR1: $s1 | QR2: $s2 | $smsNote"
     }
 
     private fun getAppBadgeStyle(appName: String): Pair<String, Int> {

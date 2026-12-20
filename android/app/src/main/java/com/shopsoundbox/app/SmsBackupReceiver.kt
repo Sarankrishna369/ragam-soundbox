@@ -23,7 +23,7 @@ class SmsBackupReceiver : BroadcastReceiver() {
 
             if (prefs.role == "receiver" && body.startsWith("SBX|")) {
                 handleIncomingBackupSms(context, prefs, body)
-            } else if (prefs.role == "sender" && prefs.isConfigured()) {
+            } else if (prefs.role == "sender" && prefs.isConfigured() && !prefs.getQrFilter().ignoreBankSms) {
                 handleBankCreditSms(context, prefs, senderAddress, body)
             }
         }
