@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <rect width="128" height="128" rx="28" fill="#FFFFFF"/>
+  <rect x="3" y="3" width="122" height="122" rx="25" fill="none" stroke="#E2E8F0" stroke-width="4"/>
+  <!-- Geometric RAGAM R monogram matching uploaded logo -->
+  <path d="M36 96 L36 32 L66 32 C84 32 94 42 94 56 C94 67 86 76 74 79 L68 68 C76 66 81 61 81 55 C81 47 75 43 65 43 L47 43 L47 68 L61 54 L96 90 L86 98 L61 72 L36 96 Z" fill="#0A0A0A"/>
+</svg>

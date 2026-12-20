@@ -1,0 +1,219 @@
+package com.shopsoundbox.app
+
+import android.content.Context
+import android.net.Uri
+import org.json.JSONArray
+import org.json.JSONObject
+
+data class PaymentEvent(
+    val id: String,
+    val amount: Double,
+    val sender: String,
+    val app: String,
+    val utr: String?,
+    val verified: Boolean,
+    val source: String,
+    val timestamp: String
+)
+
+data class QrFilterConfig(
+    val rawQrInput: String = "",
+    val vpa: String = "",
+    val merchantName: String = "",
+    val appFilter: String = "all_upi",
+    val strictMatch: Boolean = false
+)
+
+class SoundboxPrefs(context: Context) {
+    private val prefs = context.getSharedPreferences("shop_soundbox_prefs", Context.MODE_PRIVATE)
+
+    var role: String
+        get() = if (BuildConfig.IS_COUNTER_APP) "sender" else "receiver"
+        set(_) {}
+
+    var serverUrl: String
+        get() = prefs.getString("server_url", "http://10.0.2.2:3100") ?: "http://10.0.2.2:3100"
+        set(v) = prefs.edit().putString("server_url", v.trim().trimEnd('/')).apply()
+
+    var shopId: String
+        get() = prefs.getString("shop_id", "") ?: ""
+        set(v) = prefs.edit().putString("shop_id", v.trim().uppercase()).apply()
+
+    var shopPin: String
+        get() = prefs.getString("shop_pin", "") ?: ""
+        set(v) = prefs.edit().putString("shop_pin", v.trim()).apply()
+
+    var shopName: String
+        get() = prefs.getString("shop_name", "RAGAM") ?: "RAGAM"
+        set(v) = prefs.edit().putString("shop_name", v.trim().ifBlank { "RAGAM" }).apply()
+
+    var bridgeKey: String
+        get() = prefs.getString("bridge_key", "") ?: ""
+        set(v) = prefs.edit().putString("bridge_key", v.trim()).apply()
+
+    var deviceName: String
+        get() = prefs.getString(
+            "device_name",
+            if (BuildConfig.IS_COUNTER_APP) "Counter Phone" else "Owner Soundbox"
+        ) ?: if (BuildConfig.IS_COUNTER_APP) "Counter Phone" else "Owner Soundbox"
+        set(v) = prefs.edit().putString("device_name", v.trim()).apply()
+
+    var language: String
+        get() = prefs.getString("voice_lang", "en-IN") ?: "en-IN"
+        set(v) = prefs.edit().putString("voice_lang", v).apply()
+
+    var voicePreset: String
+        get() = prefs.getString("voice_preset", "phonepe_female") ?: "phonepe_female"
+        set(v) = prefs.edit().putString("voice_preset", v).apply()
+
+    var shortPhrase: Boolean
+        get() = prefs.getBoolean("voice_short_phrase", false)
+        set(v) = prefs.edit().putBoolean("voice_short_phrase", v).apply()
+
+    var speakLocally: Boolean
+        get() = prefs.getBoolean("speak_locally", false)
+        set(v) = prefs.edit().putBoolean("speak_locally", v).apply()
+
+    var smsBackupEnabled: Boolean
+        get() = prefs.getBoolean("sms_backup_enabled", false)
+        set(v) = prefs.edit().putBoolean("sms_backup_enabled", v).apply()
+
+    var smsTargetPhone: String
+        get() = prefs.getString("sms_target_phone", "") ?: ""
+        set(v) = prefs.edit().putString("sms_target_phone", v.trim()).apply()
+
+    fun getQrFilter(): QrFilterConfig = QrFilterConfig(
+        rawQrInput = prefs.getString("qr_raw", "") ?: "",
+        vpa = prefs.getString("qr_vpa", "") ?: "",
+        merchantName = prefs.getString("qr_merchant", "") ?: "",
+        appFilter = prefs.getString("qr_app_filter", "all_upi") ?: "all_upi",
+        strictMatch = prefs.getBoolean("qr_strict", false)
+    )
+
+    fun saveQrFilter(rawInput: String, appFilter: String, strictMatch: Boolean): QrFilterConfig {
+        val parsed = parseQrInput(rawInput)
+        val effectiveFilter = if (appFilter == "auto") parsed.suggestedAppFilter else appFilter
+        prefs.edit()
+            .putString("qr_raw", rawInput.trim())
+            .putString("qr_vpa", parsed.vpa)
+            .putString("qr_merchant", parsed.merchantName)
+            .putString("qr_app_filter", effectiveFilter)
+            .putBoolean("qr_strict", strictMatch)
+            .apply()
+        return getQrFilter()
+    }
+
+    data class ParsedQr(val vpa: String, val merchantName: String, val suggestedAppFilter: String)
+
+    fun parseQrInput(raw: String): ParsedQr {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return ParsedQr("", "", "all_upi")
+
+        var vpa = ""
+        var merchant = ""
+        if (trimmed.startsWith("upi://", ignoreCase = true)) {
+            val uri = Uri.parse(trimmed)
+            vpa = uri.getQueryParameter("pa")?.trim().orEmpty()
+            merchant = uri.getQueryParameter("pn")?.trim().orEmpty()
+        } else if (trimmed.contains("@")) {
+            vpa = trimmed
+        } else {
+            merchant = trimmed
+        }
+
+        val lower = "${vpa.lowercase()} ${trimmed.lowercase()}"
+        val suggested = when {
+            lower.contains("paytmqr") || lower.contains("@paytm") -> "paytm_business"
+            lower.contains("phonepe") || lower.startsWith("q") && lower.contains("@ybl") -> "phonepe_business"
+            lower.contains("@okbizaxis") || lower.contains("@okbizicici") || lower.contains("gpay") -> "gpay_business"
+            else -> "all_upi"
+        }
+        return ParsedQr(vpa, merchant, suggested)
+    }
+
+    fun buildPairingCode(): String {
+        val obj = JSONObject().apply {
+            put("serverUrl", serverUrl)
+            put("shopId", shopId)
+            put("pin", shopPin)
+            put("shopName", shopName)
+            put("bridgeKey", bridgeKey)
+        }
+        return "SOUNDBOX:${android.util.Base64.encodeToString(obj.toString().toByteArray(), android.util.Base64.NO_WRAP)}"
+    }
+
+    fun applyPairingCode(code: String): Boolean {
+        val cleaned = code.trim()
+        val payload = if (cleaned.startsWith("SOUNDBOX:")) {
+            String(android.util.Base64.decode(cleaned.removePrefix("SOUNDBOX:"), android.util.Base64.DEFAULT))
+        } else {
+            cleaned
+        }
+        return try {
+            val obj = JSONObject(payload)
+            if (obj.has("serverUrl")) serverUrl = obj.getString("serverUrl")
+            if (obj.has("shopId")) shopId = obj.getString("shopId")
+            if (obj.has("pin")) shopPin = obj.optString("pin", "")
+            if (obj.has("shopName")) shopName = obj.optString("shopName", "RAGAM")
+            if (obj.has("bridgeKey")) bridgeKey = obj.optString("bridgeKey", "")
+            shopId.isNotBlank()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun saveCachedPayments(list: List<PaymentEvent>) {
+        val arr = JSONArray()
+        for (item in list.take(100)) {
+            arr.put(JSONObject().apply {
+                put("id", item.id)
+                put("amount", item.amount)
+                put("sender", item.sender)
+                put("app", item.app)
+                put("utr", item.utr ?: JSONObject.NULL)
+                put("verified", item.verified)
+                put("source", item.source)
+                put("timestamp", item.timestamp)
+            })
+        }
+        prefs.edit().putString("cached_payments", arr.toString()).apply()
+    }
+
+    fun loadCachedPayments(): MutableList<PaymentEvent> {
+        val raw = prefs.getString("cached_payments", null) ?: return mutableListOf()
+        val out = mutableListOf<PaymentEvent>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                out.add(
+                    PaymentEvent(
+                        id = o.optString("id"),
+                        amount = o.optDouble("amount", 0.0),
+                        sender = o.optString("sender", "Customer"),
+                        app = o.optString("app", "UPI"),
+                        utr = if (o.isNull("utr")) null else o.optString("utr"),
+                        verified = o.optBoolean("verified", false),
+                        source = o.optString("source", "bridge"),
+                        timestamp = o.optString("timestamp", "")
+                    )
+                )
+            }
+        } catch (_: Exception) {
+            // ignore
+        }
+        return out
+    }
+
+    fun isConfigured(): Boolean = shopId.isNotBlank() && serverUrl.isNotBlank()
+
+    fun clearShop() {
+        prefs.edit()
+            .remove("shop_id")
+            .remove("shop_pin")
+            .remove("shop_name")
+            .remove("bridge_key")
+            .remove("cached_payments")
+            .apply()
+    }
+}

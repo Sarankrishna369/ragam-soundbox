@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f9d58" />
+  <title>RAGAM Soundbox</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <!-- RAGAM Opening Splash Animation -->
+  <div id="splashOverlay" class="splash-overlay" aria-hidden="true">
+    <div class="splash-inner">
+      <div class="splash-ring"></div>
+      <div class="splash-logo-card">
+        <img src="/ragam-logo.jpg" alt="RAGAM" />
+      </div>
+      <div class="splash-title">RAGAM</div>
+      <div class="splash-sub">SOUNDBOX</div>
+    </div>
+  </div>
+
+  <div id="app" class="app-shell">
+    <!-- Setup View -->
+    <section id="setupView" class="setup-view hidden">
+      <div class="brand-hero">
+        <div class="brand-logo">
+          <img src="/ragam-logo.jpg" alt="RAGAM Logo" />
+        </div>
+        <h1>RAGAM Soundbox</h1>
+        <p>Live UPI payment voice alerts synced across your shop devices.</p>
+      </div>
+
+      <div class="card">
+        <div class="segmented" role="tablist">
+          <button type="button" id="tabCreateShop" class="seg-btn active">New Store</button>
+          <button type="button" id="tabJoinShop" class="seg-btn">Join Store</button>
+        </div>
+
+        <form id="createShopForm" class="form-stack">
+          <label class="field">
+            <span>Store Name</span>
+            <input type="text" id="createShopName" value="RAGAM" placeholder="RAGAM" required maxlength="60" />
+          </label>
+          <label class="field">
+            <span>4-Digit PIN (Optional)</span>
+            <input type="password" id="createShopPin" inputmode="numeric" placeholder="e.g. 1234" maxlength="12" />
+          </label>
+          <label class="field">
+            <span>Device Name</span>
+            <input type="text" id="createDeviceName" placeholder="Owner Phone" value="Owner Phone" maxlength="32" />
+          </label>
+          <button type="submit" class="btn btn-primary btn-lg">Start RAGAM Soundbox</button>
+        </form>
+
+        <form id="joinShopForm" class="form-stack hidden">
+          <label class="field">
+            <span>Store ID</span>
+            <input type="text" id="joinShopId" placeholder="e.g. SHOP-4829AB" required maxlength="24" />
+          </label>
+          <label class="field">
+            <span>Store PIN</span>
+            <input type="password" id="joinShopPin" inputmode="numeric" placeholder="PIN" maxlength="12" />
+          </label>
+          <label class="field">
+            <span>Device Name</span>
+            <input type="text" id="joinDeviceName" placeholder="Owner Phone" value="Owner Phone" maxlength="32" />
+          </label>
+          <button type="submit" class="btn btn-primary btn-lg">Connect to Store</button>
+        </form>
+
+        <p id="setupError" class="error-banner hidden"></p>
+      </div>
+    </section>
+
+    <!-- Main App View -->
+    <section id="mainView" class="main-view hidden">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="shop-avatar">
+            <img src="/ragam-logo.jpg" alt="RAGAM" />
+          </div>
+          <div>
+            <h2 id="headerShopName">RAGAM</h2>
+            <div class="shop-meta">
+              <span id="headerShopId" class="mono">SHOP-0000</span>
+              <span>•</span>
+              <span id="wsStatusPill" class="status-dot">Connecting</span>
+            </div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" id="btnToggleAudio" class="speaker-pill off">Muted</button>
+          <button type="button" id="btnSwitchShop" class="btn btn-ghost btn-xs">Switch</button>
+        </div>
+      </header>
+
+      <!-- TAB 1: Home -->
+      <main id="panel-soundbox" class="tab-panel active">
+        <div id="heroPaymentCard" class="collection-card">
+          <div class="collection-top">
+            <span class="collection-label">Today's Collection</span>
+            <span id="devicesPill" class="devices-pill">1 device online</span>
+          </div>
+          <div id="statTodayTotal" class="collection-amount">₹0</div>
+          <div id="statTodayCount" class="collection-sub">0 payments today</div>
+
+          <div id="latestStrip" class="latest-strip">
+            <div class="latest-strip-left">
+              <div id="heroDetails" class="latest-strip-title">Waiting for incoming payment...</div>
+              <div id="heroSub" class="latest-strip-meta">Alerts from your counter device appear here instantly</div>
+            </div>
+            <div id="heroAmount" class="latest-strip-amt">₹0</div>
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button type="button" id="btnQuickTestSound" class="action-chip">
+            <span>🔊</span> Test Sound
+          </button>
+          <button type="button" id="btnQuickOpenConnect" class="action-chip primary">
+            <span>📱</span> Connect Counter App
+          </button>
+        </div>
+
+        <div class="feed-header">
+          <h3>Recent Payments</h3>
+          <div class="feed-actions">
+            <label class="checkbox-inline">
+              <input type="checkbox" id="filterVerifiedOnly" />
+              <span>Verified only</span>
+            </label>
+            <button type="button" id="btnClearHistory" class="btn btn-ghost btn-xs">Clear</button>
+          </div>
+        </div>
+
+        <div id="txList" class="tx-list">
+          <div class="empty-state">No payments yet. Connect your Counter App or tap Test Sound.</div>
+        </div>
+      </main>
+
+      <!-- TAB 2: Connect Counter App -->
+      <main id="panel-bridge" class="tab-panel hidden">
+        <div class="card form-stack">
+          <h3>Connect Counter Device App</h3>
+          <div class="step-item">
+            <div class="step-num">1</div>
+            <div class="step-text">
+              <strong>Copy the pairing code</strong>
+              <span>Tap the green button below to copy your store's pairing key.</span>
+            </div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">2</div>
+            <div class="step-text">
+              <strong>Paste in the RAGAM Android App</strong>
+              <span>Open RAGAM Soundbox on your counter device and tap <em>Paste Pairing Code &amp; Connect</em>.</span>
+            </div>
+          </div>
+          <div class="step-item">
+            <div class="step-num">3</div>
+            <div class="step-text">
+              <strong>Allow UPI Notifications</strong>
+              <span>Grant notification access once. Every matching Shop QR payment will chime &amp; speak here!</span>
+            </div>
+          </div>
+
+          <input type="text" id="androidPairingCode" readonly class="hidden" />
+          <button type="button" id="btnCopyPairingCode" class="btn btn-primary btn-lg">Copy Pairing Code for App</button>
+          <p id="copyFeedback" class="success-text hidden">Copied! Now paste it in the RAGAM Android App.</p>
+        </div>
+
+        <div class="card form-stack">
+          <h3>Open This Monitor on Your Phone</h3>
+          <p class="muted">On the same Wi-Fi, open this link in Chrome on any phone:</p>
+          <label class="field hidden" id="lanShareField">
+            <span>Mobile Wi-Fi Link</span>
+            <div class="copy-row">
+              <input type="text" id="shareLanUrl" readonly class="mono" />
+              <button type="button" id="btnCopyLanUrl" class="btn btn-blue btn-sm">Copy</button>
+            </div>
+          </label>
+          <label class="field">
+            <span>Browser Link</span>
+            <div class="copy-row">
+              <input type="text" id="shareListenerUrl" readonly class="mono" />
+              <button type="button" id="btnCopyShareUrl" class="btn btn-ghost btn-sm">Copy</button>
+            </div>
+          </label>
+        </div>
+
+        <details class="card">
+          <summary class="muted" style="cursor:pointer; margin:0; font-weight:600;">Developer / Webhook Details</summary>
+          <div class="form-stack" style="margin-top:12px;">
+            <label class="field">
+              <span>Store ID</span>
+              <input type="text" id="bridgeShopIdDisplay" readonly class="mono" />
+            </label>
+            <label class="field">
+              <span>Webhook URL</span>
+              <div class="copy-row">
+                <input type="text" id="bridgeWebhookUrl" readonly class="mono" />
+                <button type="button" id="btnCopyWebhook" class="btn btn-ghost btn-sm">Copy</button>
+              </div>
+            </label>
+            <label class="field">
+              <span>Bridge Secret Key</span>
+              <div class="copy-row">
+                <input type="text" id="bridgeSecretKey" readonly class="mono" />
+                <button type="button" id="btnCopyBridgeKey" class="btn btn-ghost btn-sm">Copy</button>
+              </div>
+            </label>
+          </div>
+        </details>
+      </main>
+
+      <!-- TAB 3: Sound Settings -->
+      <main id="panel-voice" class="tab-panel hidden">
+        <div class="card form-stack">
+          <h3>Soundbox Language &amp; Voice</h3>
+          <label class="field">
+            <span>Language</span>
+            <select id="voiceLangSelect"></select>
+          </label>
+          <label class="field">
+            <span>Voice Style (PhonePe-style Natural Voices)</span>
+            <select id="voicePresetSelect"></select>
+          </label>
+          <label class="field">
+            <span>Speaking Speed (<span id="voiceRateValue">1.00</span>x)</span>
+            <input type="range" id="voiceRateRange" min="0.80" max="1.25" step="0.05" value="1.00" />
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="voiceShortToggle" />
+            <span>Short announcement (amount only, no sender name)</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="voiceChimeToggle" checked />
+            <span>Play PhonePe-style bell chime before voice</span>
+          </label>
+          <label class="checkbox-row">
+            <input type="checkbox" id="wakeLockToggle" checked />
+            <span>Keep screen awake while open</span>
+          </label>
+          <button type="button" id="btnTestVoice" class="btn btn-primary">Play Sample Sound (₹250)</button>
+        </div>
+      </main>
+
+      <!-- TAB 4: Test & Filter -->
+      <main id="panel-simulator" class="tab-panel hidden">
+        <div class="card form-stack">
+          <h3>Quick Payment Tests</h3>
+          <div class="preset-grid">
+            <button type="button" class="btn btn-ghost" data-sim-amount="150" data-sim-sender="Rahul Sharma" data-sim-app="GPay">Test ₹150 (GPay)</button>
+            <button type="button" class="btn btn-ghost" data-sim-amount="1250" data-sim-sender="Anitha K" data-sim-app="PhonePe Business">Test ₹1,250 (PhonePe)</button>
+          </div>
+        </div>
+
+        <div class="card form-stack">
+          <h3>Anti-Fake Notification Filter Test</h3>
+          <div class="preset-row">
+            <button type="button" id="btnFillCollectTrap" class="btn btn-ghost btn-xs">Collect Request (Trap)</button>
+            <button type="button" id="btnFillOutgoing" class="btn btn-ghost btn-xs">Outgoing Paid</button>
+            <button type="button" id="btnFillBankSms" class="btn btn-ghost btn-xs">Bank Credit SMS</button>
+          </div>
+          <form id="rawSimForm" class="form-stack">
+            <label class="field">
+              <span>Title / App</span>
+              <input type="text" id="simRawTitle" value="Google Pay" />
+            </label>
+            <label class="field">
+              <span>Notification Text</span>
+              <textarea id="simRawText" rows="3" placeholder="e.g. Received ₹500.00 from Suresh Kumar"></textarea>
+            </label>
+            <button type="submit" class="btn btn-blue">Test Filter</button>
+          </form>
+          <div id="simResultBox" class="result-box hidden"></div>
+        </div>
+      </main>
+
+      <!-- Bottom Navigation Bar -->
+      <nav class="bottom-nav" role="tablist">
+        <button type="button" class="nav-tab active" data-tab="soundbox">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5V21a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+          <span>Home</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="bridge">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="7" y="2" width="10" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+          <span>Connect</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="voice">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <span>Sound</span>
+        </button>
+        <button type="button" class="nav-tab" data-tab="simulator">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          <span>Test</span>
+        </button>
+      </nav>
+    </section>
+  </div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
