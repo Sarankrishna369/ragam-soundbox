@@ -314,7 +314,7 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
             etServerUrl.setText("http://10.0.2.2:3100")
         }
         findViewById<Button>(R.id.btnPresetWifi).setOnClickListener {
-            etServerUrl.setText("http://192.168.1.101:3100")
+            etServerUrl.setText("https://ragam-soundbox.onrender.com")
         }
         findViewById<Button>(R.id.btnTestServer).setOnClickListener {
             val url = etServerUrl.text.toString().trim().trimEnd('/')

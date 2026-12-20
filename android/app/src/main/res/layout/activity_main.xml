@@ -233,10 +233,10 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:background="@drawable/bg_input"
-                        android:hint="http://10.0.2.2:3100"
+                        android:hint="https://ragam-soundbox.onrender.com"
                         android:inputType="textUri"
                         android:padding="10dp"
-                        android:text="http://10.0.2.2:3100"
+                        android:text="https://ragam-soundbox.onrender.com"
                         android:textColor="@color/text_primary"
                         android:textSize="13sp" />
 
@@ -247,25 +247,25 @@
                         android:orientation="horizontal">
 
                         <Button
-                            android:id="@+id/btnPresetEmulator"
-                            android:layout_width="0dp"
-                            android:layout_height="34dp"
-                            android:layout_marginEnd="6dp"
-                            android:layout_weight="1"
-                            android:background="@drawable/bg_btn_secondary"
-                            android:text="Emulator"
-                            android:textAllCaps="false"
-                            android:textColor="@color/text_primary"
-                            android:textSize="11sp" />
-
-                        <Button
                             android:id="@+id/btnPresetWifi"
                             android:layout_width="0dp"
                             android:layout_height="34dp"
                             android:layout_marginEnd="6dp"
                             android:layout_weight="1"
                             android:background="@drawable/bg_btn_secondary"
-                            android:text="Local Wi-Fi"
+                            android:text="Cloud Live"
+                            android:textAllCaps="false"
+                            android:textColor="@color/blue"
+                            android:textSize="11sp" />
+
+                        <Button
+                            android:id="@+id/btnPresetEmulator"
+                            android:layout_width="0dp"
+                            android:layout_height="34dp"
+                            android:layout_marginEnd="6dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_btn_secondary"
+                            android:text="Local PC"
                             android:textAllCaps="false"
                             android:textColor="@color/text_primary"
                             android:textSize="11sp" />

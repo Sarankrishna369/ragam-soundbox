@@ -32,7 +32,7 @@ class SoundboxPrefs(context: Context) {
         set(_) {}
 
     var serverUrl: String
-        get() = prefs.getString("server_url", "http://10.0.2.2:3100") ?: "http://10.0.2.2:3100"
+        get() = prefs.getString("server_url", "https://ragam-soundbox.onrender.com") ?: "https://ragam-soundbox.onrender.com"
         set(v) = prefs.edit().putString("server_url", v.trim().trimEnd('/')).apply()
 
     var shopId: String
