@@ -649,7 +649,7 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
         if (payments.isEmpty()) {
             val empty = TextView(this).apply {
                 text = if (BuildConfig.IS_COUNTER_APP) {
-                    "No payments yet. Pay ₹1 on your QR or tap Send Test ₹150."
+                    "No payments yet. Pay ₹1 on your QR or test in Settings."
                 } else {
                     "No payments yet. Waiting for payments from RAGAM Counter."
                 }
