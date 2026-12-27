@@ -95,12 +95,77 @@ class SoundboxPrefs(context: Context) {
         set(v) = prefs.edit().putBoolean("speak_locally", v).apply()
 
     var cachedTodayTotal: Double
-        get() = prefs.getFloat("cached_today_total", 0f).toDouble()
-        set(v) = prefs.edit().putFloat("cached_today_total", v.toFloat()).apply()
+        get() = if (cachedTodayDate == todayIstKey()) prefs.getFloat("cached_today_total", 0f).toDouble() else 0.0
+        set(v) {
+            prefs.edit()
+                .putString("cached_today_date", todayIstKey())
+                .putFloat("cached_today_total", v.toFloat())
+                .apply()
+        }
 
     var cachedTodayCount: Int
-        get() = prefs.getInt("cached_today_count", 0)
-        set(v) = prefs.edit().putInt("cached_today_count", v).apply()
+        get() = if (cachedTodayDate == todayIstKey()) prefs.getInt("cached_today_count", 0) else 0
+        set(v) {
+            prefs.edit()
+                .putString("cached_today_date", todayIstKey())
+                .putInt("cached_today_count", v)
+                .apply()
+        }
+
+    private val cachedTodayDate: String
+        get() = prefs.getString("cached_today_date", "") ?: ""
+
+    fun todayIstKey(): String {
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        fmt.timeZone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
+        return fmt.format(java.util.Date())
+    }
+
+    private fun parseUtcIso(isoTimestamp: String): java.util.Date? {
+        val formats = listOf(
+            "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss'Z'",
+            "yyyy-MM-dd'T'HH:mm:ss"
+        )
+        val clean = isoTimestamp.trim()
+        for (pattern in formats) {
+            try {
+                val fmt = java.text.SimpleDateFormat(pattern, java.util.Locale.US)
+                fmt.timeZone = java.util.TimeZone.getTimeZone("UTC")
+                val parsed = fmt.parse(clean)
+                if (parsed != null) return parsed
+            } catch (_: Exception) {
+            }
+        }
+        return null
+    }
+
+    fun istDateKey(isoTimestamp: String?): String {
+        if (isoTimestamp.isNullOrBlank()) return todayIstKey()
+        val date = parseUtcIso(isoTimestamp) ?: return todayIstKey()
+        val fmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+        fmt.timeZone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
+        return fmt.format(date)
+    }
+
+    fun formatIstDayLabel(dateKey: String): String {
+        return try {
+            val inFmt = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US)
+            val outFmt = java.text.SimpleDateFormat("EEE, dd MMM yyyy", java.util.Locale.US)
+            val d = inFmt.parse(dateKey) ?: return dateKey
+            outFmt.format(d)
+        } catch (_: Exception) {
+            dateKey
+        }
+    }
+
+    fun formatIstTimeOnly(isoTimestamp: String?): String {
+        if (isoTimestamp.isNullOrBlank()) return ""
+        val date = parseUtcIso(isoTimestamp) ?: return ""
+        val fmt = java.text.SimpleDateFormat("hh:mm a", java.util.Locale.US)
+        fmt.timeZone = java.util.TimeZone.getTimeZone("Asia/Kolkata")
+        return fmt.format(date)
+    }
 
     fun getQrFilter(): QrFilterConfig = QrFilterConfig(
         allowBankCreditAlerts = prefs.getBoolean("qr_allow_bank_credit", true),
@@ -221,7 +286,7 @@ class SoundboxPrefs(context: Context) {
 
     fun saveCachedPayments(list: List<PaymentEvent>) {
         val arr = JSONArray()
-        for (item in list.take(100)) {
+        for (item in list.take(500)) {
             arr.put(JSONObject().apply {
                 put("id", item.id)
                 put("amount", item.amount)

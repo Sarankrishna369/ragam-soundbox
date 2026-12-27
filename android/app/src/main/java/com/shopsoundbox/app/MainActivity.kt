@@ -43,7 +43,7 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
     private lateinit var syncClient: ShopSyncClient
     private var fgService: SoundboxForegroundService? = null
     private var bound = false
-    private var inSettings = false
+    private var activeScreen = "home" // "home" | "settings" | "history"
 
     private val payments = mutableListOf<PaymentEvent>()
     private var connectionLabel = "Connecting"
@@ -66,6 +66,7 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
     private lateinit var tvDashMeta: TextView
     private lateinit var btnSettings: Button
     private lateinit var panelHome: View
+    private lateinit var panelHistory: View
     private lateinit var panelSettings: View
     private lateinit var counterHomeActions: View
     private lateinit var counterSettingsGroup: View
@@ -79,6 +80,7 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
     private lateinit var tvTodayCount: TextView
     private lateinit var tvListeners: TextView
     private lateinit var llHistoryContainer: LinearLayout
+    private lateinit var llPreviousDaysContainer: LinearLayout
 
     // Settings Views
     private lateinit var panelQrFilterBox: View
@@ -222,6 +224,8 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
         if (prefs.isConfigured()) {
             refreshListenerStatus()
             refreshDiagLog()
+            // Re-evaluate daily 24h reset when returning to the app
+            renderPayments()
         }
     }
 
@@ -316,6 +320,7 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
         tvDashMeta = findViewById(R.id.tvDashMeta)
         btnSettings = findViewById(R.id.btnSettings)
         panelHome = findViewById(R.id.panelHome)
+        panelHistory = findViewById(R.id.panelHistory)
         panelSettings = findViewById(R.id.panelSettings)
         counterHomeActions = findViewById(R.id.counterHomeActions)
         counterSettingsGroup = findViewById(R.id.counterSettingsGroup)
@@ -329,6 +334,7 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
         tvTodayCount = findViewById(R.id.tvTodayCount)
         tvListeners = findViewById(R.id.tvListeners)
         llHistoryContainer = findViewById(R.id.llHistoryContainer)
+        llPreviousDaysContainer = findViewById(R.id.llPreviousDaysContainer)
 
         panelQrFilterBox = findViewById(R.id.panelQrFilterBox)
         panelDiagBox = findViewById(R.id.panelDiagBox)
@@ -429,9 +435,13 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
             }
         }
 
-        // Single Settings Button toggle (Home <-> Settings)
+        // Top-right button toggles Home <-> Settings (or returns Home from Previous Days)
         btnSettings.setOnClickListener {
-            setSettingsOpen(!inSettings)
+            if (activeScreen == "home") openScreen("settings") else openScreen("home")
+        }
+
+        findViewById<Button>(R.id.btnPreviousDays).setOnClickListener {
+            openScreen("history")
         }
 
         btnGrantListener.setOnClickListener {
@@ -532,16 +542,19 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
         target.visibility = if (willShow) View.VISIBLE else View.GONE
     }
 
-    private fun setSettingsOpen(open: Boolean) {
-        inSettings = open
-        panelHome.visibility = if (open) View.GONE else View.VISIBLE
-        panelSettings.visibility = if (open) View.VISIBLE else View.GONE
-        btnSettings.text = if (open) "Back" else "Settings"
-        if (open) {
+    private fun openScreen(screen: String) {
+        activeScreen = screen
+        panelHome.visibility = if (screen == "home") View.VISIBLE else View.GONE
+        panelHistory.visibility = if (screen == "history") View.VISIBLE else View.GONE
+        panelSettings.visibility = if (screen == "settings") View.VISIBLE else View.GONE
+        btnSettings.text = if (screen == "home") "Settings" else "Back"
+        if (screen == "settings") {
             panelQrFilterBox.visibility = View.GONE
             panelDiagBox.visibility = View.GONE
             panelVoiceBox.visibility = View.GONE
             refreshDiagLog()
+        } else if (screen == "history") {
+            renderPreviousDays()
         }
     }
 
@@ -553,13 +566,13 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
     private fun showSetup() {
         setupSection.visibility = View.VISIBLE
         dashboardSection.visibility = View.GONE
-        inSettings = false
+        activeScreen = "home"
     }
 
     private fun enterDashboard() {
         setupSection.visibility = View.GONE
         dashboardSection.visibility = View.VISIBLE
-        setSettingsOpen(false)
+        openScreen("home")
 
         val name = prefs.shopName.ifBlank { "RAGAM" }
         tvDashShopName.text = name
@@ -568,7 +581,6 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
 
         payments.clear()
         payments.addAll(prefs.loadCachedPayments())
-        updateTodaySummary(prefs.cachedTodayTotal, maxOf(prefs.cachedTodayCount, payments.size))
         renderPayments()
 
         val qrCfg = prefs.getQrFilter()
@@ -663,10 +675,15 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
     }
 
     private fun renderPayments() {
-        val latest = payments.firstOrNull()
+        val todayKey = prefs.todayIstKey()
+        val todayPayments = payments.filter { prefs.istDateKey(it.timestamp) == todayKey }
+        val todaySum = todayPayments.sumOf { it.amount }
+        updateTodaySummary(todaySum, todayPayments.size)
+
+        val latest = todayPayments.firstOrNull()
         if (latest == null) {
             tvHeroAmount.text = "₹0"
-            tvHeroDetails.text = "Waiting for incoming payment..."
+            tvHeroDetails.text = "Waiting for today's payments..."
             tvHeroBadge.text = if (BuildConfig.IS_COUNTER_APP) "Ready to forward" else "Listening live"
             tvHeroBadge.setTextColor(ContextCompat.getColor(this, R.color.emerald))
         } else {
@@ -679,12 +696,12 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
         }
 
         llHistoryContainer.removeAllViews()
-        if (payments.isEmpty()) {
+        if (todayPayments.isEmpty()) {
             val empty = TextView(this).apply {
                 text = if (BuildConfig.IS_COUNTER_APP) {
-                    "No payments yet. Pay ₹1 on your QR or test in Settings."
+                    "No payments today yet. Pay ₹1 on your QR or check Previous Days."
                 } else {
-                    "No payments yet. Waiting for payments from RAGAM Counter."
+                    "No payments today yet. Tap Previous Days for earlier records."
                 }
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_muted))
                 setPadding(36, 42, 36, 42)
@@ -692,66 +709,13 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
                 textSize = 13f
             }
             llHistoryContainer.addView(empty)
+            if (activeScreen == "history") renderPreviousDays()
             return
         }
 
-        val visibleList = payments.take(30)
+        val visibleList = todayPayments.take(50)
         visibleList.forEachIndexed { idx, tx ->
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(40, 28, 40, 28)
-            }
-
-            val (badgeChar, badgeColor) = getAppBadgeStyle(tx.app)
-            val avatar = TextView(this).apply {
-                text = badgeChar
-                setTextColor(Color.WHITE)
-                textSize = 14f
-                setTypeface(null, Typeface.BOLD)
-                gravity = Gravity.CENTER
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(badgeColor)
-                }
-                layoutParams = LinearLayout.LayoutParams(104, 104).apply { marginEnd = 28 }
-            }
-
-            val left = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-            }
-
-            val tvSender = TextView(this).apply {
-                text = tx.sender
-                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
-                textSize = 15f
-                setTypeface(null, Typeface.BOLD)
-            }
-
-            val tvMeta = TextView(this).apply {
-                val tag = if (tx.verified) "Verified" else "Test"
-                val utrPart = if (!tx.utr.isNullOrBlank()) " • ${tx.utr}" else ""
-                text = "${tx.app} • $tag$utrPart"
-                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_muted))
-                textSize = 12f
-            }
-
-            left.addView(tvSender)
-            left.addView(tvMeta)
-
-            val tvAmt = TextView(this).apply {
-                text = "+${formatInr(tx.amount)}"
-                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.emerald))
-                textSize = 17f
-                setTypeface(null, Typeface.BOLD)
-            }
-
-            row.addView(avatar)
-            row.addView(left)
-            row.addView(tvAmt)
-            llHistoryContainer.addView(row)
-
+            llHistoryContainer.addView(buildPaymentRow(tx))
             if (idx < visibleList.lastIndex) {
                 val divider = View(this).apply {
                     setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.divider_soft))
@@ -762,6 +726,152 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
                 }
                 llHistoryContainer.addView(divider)
             }
+        }
+        if (activeScreen == "history") renderPreviousDays()
+    }
+
+    private fun buildPaymentRow(tx: PaymentEvent): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(40, 26, 40, 26)
+        }
+
+        val (badgeChar, badgeColor) = getAppBadgeStyle(tx.app)
+        val avatar = TextView(this).apply {
+            text = badgeChar
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(badgeColor)
+            }
+            layoutParams = LinearLayout.LayoutParams(100, 100).apply { marginEnd = 28 }
+        }
+
+        val left = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+
+        val tvSender = TextView(this).apply {
+            text = tx.sender
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+        }
+
+        val tvMeta = TextView(this).apply {
+            val tag = if (tx.verified) "Verified" else "Test"
+            val timeStr = prefs.formatIstTimeOnly(tx.timestamp)
+            val timePart = if (timeStr.isNotBlank()) " • $timeStr" else ""
+            val utrPart = if (!tx.utr.isNullOrBlank()) " • ${tx.utr}" else ""
+            text = "${tx.app}$timePart • $tag$utrPart"
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_muted))
+            textSize = 11f
+        }
+
+        left.addView(tvSender)
+        left.addView(tvMeta)
+
+        val tvAmt = TextView(this).apply {
+            text = "+${formatInr(tx.amount)}"
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.emerald))
+            textSize = 17f
+            setTypeface(null, Typeface.BOLD)
+        }
+
+        row.addView(avatar)
+        row.addView(left)
+        row.addView(tvAmt)
+        return row
+    }
+
+    private fun renderPreviousDays() {
+        val todayKey = prefs.todayIstKey()
+        val pastGrouped = payments
+            .filter { prefs.istDateKey(it.timestamp) != todayKey }
+            .groupBy { prefs.istDateKey(it.timestamp) }
+            .toSortedMap(compareByDescending { it })
+
+        llPreviousDaysContainer.removeAllViews()
+        if (pastGrouped.isEmpty()) {
+            val emptyCard = LinearLayout(this).apply {
+                setBackgroundResource(R.drawable.bg_card)
+                elevation = 4f
+                setPadding(40, 48, 40, 48)
+                gravity = Gravity.CENTER
+            }
+            val tv = TextView(this).apply {
+                text = "No previous days recorded yet.\nAt midnight (12:00 AM), today's collection resets and moves here automatically."
+                gravity = Gravity.CENTER
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_muted))
+                textSize = 13f
+            }
+            emptyCard.addView(tv)
+            llPreviousDaysContainer.addView(emptyCard)
+            return
+        }
+
+        for ((dateKey, dayList) in pastGrouped) {
+            val dayTotal = dayList.sumOf { it.amount }
+            val dayLabel = prefs.formatIstDayLabel(dateKey)
+
+            val dayContainer = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = 24 }
+            }
+
+            val txListHolder = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(R.drawable.bg_card)
+                elevation = 2f
+                visibility = View.GONE
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = 10 }
+            }
+
+            dayList.forEachIndexed { idx, tx ->
+                txListHolder.addView(buildPaymentRow(tx))
+                if (idx < dayList.lastIndex) {
+                    val divider = View(this).apply {
+                        setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.divider_soft))
+                        layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 2).apply {
+                            marginStart = 40
+                            marginEnd = 40
+                        }
+                    }
+                    txListHolder.addView(divider)
+                }
+            }
+
+            val dayButton = Button(this).apply {
+                text = "$dayLabel   •   ${formatInr(dayTotal)} (${dayList.size})  ▾"
+                isAllCaps = false
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
+                textSize = 14f
+                setTypeface(null, Typeface.BOLD)
+                setBackgroundResource(R.drawable.bg_card)
+                elevation = 4f
+                gravity = Gravity.CENTER_VERTICAL or Gravity.START
+                setPadding(40, 32, 40, 32)
+                setOnClickListener {
+                    val show = txListHolder.visibility != View.VISIBLE
+                    txListHolder.visibility = if (show) View.VISIBLE else View.GONE
+                    text = "$dayLabel   •   ${formatInr(dayTotal)} (${dayList.size})  ${if (show) "▴" else "▾"}"
+                }
+            }
+
+            dayContainer.addView(dayButton)
+            dayContainer.addView(txListHolder)
+            llPreviousDaysContainer.addView(dayContainer)
         }
     }
 

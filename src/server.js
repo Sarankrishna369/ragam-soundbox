@@ -152,7 +152,7 @@ export function createApp({ dataDir = path.resolve(__dirname, '../data') } = {})
     const shopId = check.shop.id;
     res.json({
       shop: store.getPublicShopInfo(check.shop),
-      transactions: store.getTransactions(shopId, { limit: 100 }),
+      transactions: store.getTransactions(shopId, { limit: 300 }),
       listeners: getListeners(shopId),
     });
   });
