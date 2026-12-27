@@ -25,7 +25,7 @@ class UpiNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
-        if (!BuildConfig.IS_COUNTER_APP || !prefs.isConfigured()) return
+        if (!BuildConfig.IS_COUNTER_APP || !prefs.isConfigured() || prefs.userStopped) return
 
         val pkg = sbn.packageName ?: return
         if (pkg == applicationContext.packageName) return
@@ -44,7 +44,7 @@ class UpiNotificationListener : NotificationListenerService() {
             .distinct()
             .joinToString(" ")
 
-        // 1. FIRST-LINE SECURITY: drop OTPs, logins, debits, and requests instantly in memory
+        // 1. FIRST-LINE SECURITY: drop OTPs, logins, debits, Sent Rs, and requests instantly in memory
         if (PaymentParser.isSensitiveOrRejected(title, text) != null) {
             return
         }
@@ -52,8 +52,9 @@ class UpiNotificationListener : NotificationListenerService() {
         val qrFilter = prefs.getQrFilter()
         val lowerCombined = "$title $text".lowercase(Locale.ROOT)
         val isKnownApp = PaymentParser.isKnownUpiOrBankPackage(pkg)
+        val hasMoneyWord = lowerCombined.contains("rs") || lowerCombined.contains("₹") || lowerCombined.contains("inr")
         val isExplicitBankCredit = qrFilter.allowBankCreditAlerts &&
-            (lowerCombined.contains("credited") || lowerCombined.contains("kotak"))
+            (lowerCombined.contains("credited") || lowerCombined.contains("kotak") || (lowerCombined.contains("received") && hasMoneyWord))
 
         if (!isKnownApp && !isExplicitBankCredit) return
 
@@ -81,7 +82,7 @@ class UpiNotificationListener : NotificationListenerService() {
         if (prev != null && now - prev < 12_000L) return
         recentHashes[dedupeKey] = now
 
-        // 5. Send ONLY amount, sender, app, utr
+        // 5. Send ONLY amount, sender, app, utr — queue locally if internet is off!
         syncClient.sendVerifiedPayment(
             amount = parsed.amount,
             sender = parsed.sender,
@@ -90,8 +91,9 @@ class UpiNotificationListener : NotificationListenerService() {
         ) { result ->
             result.onSuccess { status ->
                 recordDiag("$ts • ${parsed.app} • ₹${parsed.amount} -> $status ✓")
-            }.onFailure { err ->
-                recordDiag("$ts • ${parsed.app} • ₹${parsed.amount} failed: ${err.message}")
+            }.onFailure {
+                prefs.enqueuePendingPayment(parsed.amount, parsed.sender, parsed.app, parsed.utr)
+                recordDiag("$ts • ${parsed.app} • ₹${parsed.amount} queued (offline, auto-sends when online)")
             }
         }
     }

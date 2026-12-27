@@ -22,6 +22,7 @@ const REJECT_PATTERNS = [
   /\b(declined|failed|unsuccessful|expired|cancelled|canceled|reversed|pending|processing|timed\s*out)\b/i,
   /\b(otp|one[\s-]*time\s*password|verification\s*code|cvv|mpin|upi\s*pin)\b/i,
   /\b(debited|withdrawn|spent|deducted|you\s*paid|you\s*sent|paid\s*to|sent\s*to|transferred\s*to|transfer\s*to|auto[\s-]*pay|mandate|recharge\s*successful|bill\s*paid)\b/i,
+  /\bsent\s+(?:rs\.?|₹|inr)\b/i,
   /\b(cashback\s*offer|win\s*up\s*to|flat\s*\d+%\s*off|scratch\s*card|reward\s*unlocked)\b/i,
 ];
 

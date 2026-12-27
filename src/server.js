@@ -324,6 +324,7 @@ export function createApp({ dataDir = path.resolve(__dirname, '../data') } = {})
     const shopId = url.searchParams.get('shopId') || '';
     const pin = url.searchParams.get('pin') || '';
     const deviceName = (url.searchParams.get('deviceName') || 'Phone').slice(0, 32);
+    const deviceId = (url.searchParams.get('deviceId') || '').slice(0, 64);
 
     const check = store.verifyViewer(shopId, pin);
     if (!check.ok) {
@@ -335,16 +336,36 @@ export function createApp({ dataDir = path.resolve(__dirname, '../data') } = {})
     wss.handleUpgrade(req, socket, head, (ws) => {
       ws.shopId = check.shop.id;
       ws.deviceName = deviceName;
+      ws.deviceId = deviceId;
       ws.connectedAt = new Date().toISOString();
-      ws.isAlive = true;
+      ws.lastSeen = Date.now();
 
       if (!shopClients.has(ws.shopId)) {
         shopClients.set(ws.shopId, new Set());
       }
-      shopClients.get(ws.shopId).add(ws);
+      const set = shopClients.get(ws.shopId);
+
+      // Deduplicate reconnecting phone by deviceId so ghost connections never inflate count
+      if (deviceId) {
+        for (const oldWs of Array.from(set)) {
+          if (oldWs.deviceId === deviceId) {
+            set.delete(oldWs);
+            try {
+              oldWs.terminate();
+            } catch {
+              // ignore
+            }
+          }
+        }
+      }
+      set.add(ws);
 
       ws.on('pong', () => {
-        ws.isAlive = true;
+        ws.lastSeen = Date.now();
+      });
+
+      ws.on('message', () => {
+        ws.lastSeen = Date.now();
       });
 
       ws.on('close', () => {
@@ -372,14 +393,30 @@ export function createApp({ dataDir = path.resolve(__dirname, '../data') } = {})
   });
 
   const heartbeat = setInterval(() => {
-    for (const clients of shopClients.values()) {
-      for (const ws of clients) {
-        if (!ws.isAlive) {
-          ws.terminate();
+    const now = Date.now();
+    for (const [sId, clients] of shopClients.entries()) {
+      let removed = false;
+      for (const ws of Array.from(clients)) {
+        if (now - (ws.lastSeen || 0) > 65_000) {
+          clients.delete(ws);
+          removed = true;
+          try {
+            ws.terminate();
+          } catch {
+            // ignore
+          }
           continue;
         }
-        ws.isAlive = false;
-        ws.ping();
+        try {
+          ws.ping();
+        } catch {
+          // ignore
+        }
+      }
+      if (clients.size === 0) {
+        shopClients.delete(sId);
+      } else if (removed) {
+        broadcast(sId, 'listeners_updated', { listeners: getListeners(sId) });
       }
     }
   }, 25_000);

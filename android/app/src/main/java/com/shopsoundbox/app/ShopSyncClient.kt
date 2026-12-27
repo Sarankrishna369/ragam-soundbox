@@ -32,10 +32,17 @@ class ShopSyncClient(private val prefs: SoundboxPrefs) {
 
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
     private val mainHandler = Handler(Looper.getMainLooper())
+    @Volatile
     private var webSocket: WebSocket? = null
     private var listener: EventsListener? = null
+    @Volatile
     private var shouldReconnect = false
     private var reconnectAttempt = 0
+    @Volatile
+    private var flushingQueue = false
+    private val reconnectRunnable = Runnable {
+        if (shouldReconnect) openSocket()
+    }
 
     fun setListener(l: EventsListener?) {
         listener = l
@@ -207,34 +214,92 @@ class ShopSyncClient(private val prefs: SoundboxPrefs) {
     fun connectWebSocket() {
         if (!prefs.isConfigured()) return
         shouldReconnect = true
+        mainHandler.removeCallbacks(reconnectRunnable)
+        // If already open/connecting, don't tear down unnecessarily unless called after offline
         openSocket()
     }
 
     fun disconnectWebSocket() {
         shouldReconnect = false
-        webSocket?.close(1000, "Closed")
+        mainHandler.removeCallbacks(reconnectRunnable)
+        val old = webSocket
         webSocket = null
+        old?.close(1000, "Closed")
+    }
+
+    fun flushPendingQueue(onSent: ((Int) -> Unit)? = null) {
+        if (flushingQueue || !prefs.isConfigured() || prefs.bridgeKey.isBlank()) return
+        val pending = prefs.getPendingPayments()
+        if (pending.isEmpty()) return
+        flushingQueue = true
+
+        Thread {
+            var flushed = 0
+            for (item in pending) {
+                val ok = sendVerifiedSync(item.amount, item.sender, item.app, item.utr)
+                if (ok) {
+                    prefs.removePendingPayment(item.id)
+                    flushed += 1
+                } else {
+                    break // still offline; stop and retry on next trigger
+                }
+            }
+            flushingQueue = false
+            if (flushed > 0 && onSent != null) {
+                mainHandler.post { onSent(flushed) }
+            }
+        }.start()
+    }
+
+    private fun sendVerifiedSync(amount: Double, sender: String, app: String, utr: String?): Boolean {
+        val bodyJson = JSONObject().apply {
+            put("amount", amount)
+            put("sender", sender)
+            put("app", app)
+            if (utr != null) put("utr", utr)
+        }.toString()
+
+        val req = Request.Builder()
+            .url("${prefs.serverUrl}/api/shops/${prefs.shopId}/webhook")
+            .addHeader("x-bridge-key", prefs.bridgeKey)
+            .post(bodyJson.toRequestBody(jsonMedia))
+            .build()
+
+        return try {
+            client.newCall(req).execute().use { it.isSuccessful }
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun openSocket() {
-        webSocket?.cancel()
+        mainHandler.removeCallbacks(reconnectRunnable)
+        val previous = webSocket
+        webSocket = null
+        previous?.cancel()
+
         val httpBase = prefs.serverUrl
         val wsBase = when {
             httpBase.startsWith("https://") -> "wss://" + httpBase.removePrefix("https://")
             httpBase.startsWith("http://") -> "ws://" + httpBase.removePrefix("http://")
             else -> "ws://$httpBase"
         }
-        val url = "$wsBase/ws?shopId=${enc(prefs.shopId)}&pin=${enc(prefs.shopPin)}&deviceName=${enc(prefs.deviceName)}"
-        mainHandler.post { listener?.onConnectionState(false, "Connecting...") }
+        val url = "$wsBase/ws?shopId=${enc(prefs.shopId)}&pin=${enc(prefs.shopPin)}&deviceName=${enc(prefs.deviceName)}&deviceId=${enc(prefs.deviceId)}"
+        mainHandler.post { listener?.onConnectionState(false, "Connecting") }
 
         val req = Request.Builder().url(url).build()
-        webSocket = client.newWebSocket(req, object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) {
+        val newSocket = client.newWebSocket(req, object : WebSocketListener() {
+            override fun onOpen(ws: WebSocket, response: Response) {
+                if (ws !== webSocket) return
                 reconnectAttempt = 0
                 mainHandler.post { listener?.onConnectionState(true, "LIVE") }
+                if (BuildConfig.IS_COUNTER_APP) {
+                    flushPendingQueue()
+                }
             }
 
-            override fun onMessage(webSocket: WebSocket, text: String) {
+            override fun onMessage(ws: WebSocket, text: String) {
+                if (ws !== webSocket) return
                 try {
                     val obj = JSONObject(text)
                     when (obj.optString("event")) {
@@ -273,24 +338,26 @@ class ShopSyncClient(private val prefs: SoundboxPrefs) {
                 }
             }
 
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            override fun onFailure(ws: WebSocket, t: Throwable, response: Response?) {
+                if (ws !== webSocket) return
                 scheduleReconnect("Offline")
             }
 
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                scheduleReconnect("Reconnecting...")
+            override fun onClosed(ws: WebSocket, code: Int, reason: String) {
+                if (ws !== webSocket) return
+                scheduleReconnect("Reconnecting")
             }
         })
+        webSocket = newSocket
     }
 
     private fun scheduleReconnect(label: String) {
         mainHandler.post { listener?.onConnectionState(false, label) }
         if (!shouldReconnect) return
-        val delayMs = minOf(8000L, 1000L * (1L shl minOf(reconnectAttempt, 3)))
+        mainHandler.removeCallbacks(reconnectRunnable)
+        val delayMs = minOf(10000L, 1500L * (1L shl minOf(reconnectAttempt, 3)))
         reconnectAttempt += 1
-        mainHandler.postDelayed({
-            if (shouldReconnect) openSocket()
-        }, delayMs)
+        mainHandler.postDelayed(reconnectRunnable, delayMs)
     }
 
     private fun enc(value: String): String = URLEncoder.encode(value, "UTF-8")

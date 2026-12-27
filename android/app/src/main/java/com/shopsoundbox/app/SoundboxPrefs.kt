@@ -34,6 +34,20 @@ data class QrFilterConfig(
 class SoundboxPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("shop_soundbox_prefs", Context.MODE_PRIVATE)
 
+    val deviceId: String
+        get() {
+            var id = prefs.getString("device_id", null)
+            if (id.isNullOrBlank()) {
+                id = java.util.UUID.randomUUID().toString().take(12)
+                prefs.edit().putString("device_id", id).apply()
+            }
+            return id
+        }
+
+    var userStopped: Boolean
+        get() = prefs.getBoolean("user_stopped", false)
+        set(v) = prefs.edit().putBoolean("user_stopped", v).apply()
+
     val role: String
         get() = if (BuildConfig.IS_COUNTER_APP) "sender" else "receiver"
 
@@ -249,6 +263,67 @@ class SoundboxPrefs(context: Context) {
             .remove("shop_name")
             .remove("bridge_key")
             .remove("cached_payments")
+            .remove("pending_payments")
             .apply()
+    }
+
+    data class PendingUpload(
+        val id: String,
+        val amount: Double,
+        val sender: String,
+        val app: String,
+        val utr: String?
+    )
+
+    @Synchronized
+    fun enqueuePendingPayment(amount: Double, sender: String, app: String, utr: String?) {
+        val list = getPendingPayments().toMutableList()
+        val id = java.util.UUID.randomUUID().toString().take(10)
+        list.add(PendingUpload(id, amount, sender, app, utr))
+        savePendingPayments(list.takeLast(50))
+    }
+
+    @Synchronized
+    fun getPendingPayments(): List<PendingUpload> {
+        val raw = prefs.getString("pending_payments", null) ?: return emptyList()
+        val out = mutableListOf<PendingUpload>()
+        try {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                out.add(
+                    PendingUpload(
+                        id = o.optString("id"),
+                        amount = o.optDouble("amount", 0.0),
+                        sender = o.optString("sender", "Customer"),
+                        app = o.optString("app", "UPI"),
+                        utr = if (o.isNull("utr")) null else o.optString("utr")
+                    )
+                )
+            }
+        } catch (_: Exception) {
+            // ignore
+        }
+        return out
+    }
+
+    @Synchronized
+    fun removePendingPayment(id: String) {
+        val filtered = getPendingPayments().filter { it.id != id }
+        savePendingPayments(filtered)
+    }
+
+    private fun savePendingPayments(list: List<PendingUpload>) {
+        val arr = JSONArray()
+        for (item in list) {
+            arr.put(JSONObject().apply {
+                put("id", item.id)
+                put("amount", item.amount)
+                put("sender", item.sender)
+                put("app", item.app)
+                put("utr", item.utr ?: JSONObject.NULL)
+            })
+        }
+        prefs.edit().putString("pending_payments", arr.toString()).apply()
     }
 }

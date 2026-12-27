@@ -64,6 +64,7 @@ object PaymentParser {
         Regex("""\b(requested|requesting|collect\s*request|payment\s*request|has\s*requested|sent\s*(?:you\s*)?a\s*request|approve\s*(?:to\s*)?pay)\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(declined|failed|unsuccessful|expired|cancelled|canceled|reversed|pending|processing|timed\s*out)\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(debited|withdrawn|spent|deducted|you\s*paid|you\s*sent|paid\s*to|sent\s*to|transferred\s*to|transfer\s*to|auto[\s-]*pay|mandate|recharge\s*successful|bill\s*paid)\b""", RegexOption.IGNORE_CASE),
+        Regex("""\bsent\s+(?:rs\.?|₹|inr)\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(cashback\s*offer|win\s*up\s*to|flat\s*\d+%\s*off|scratch\s*card|reward\s*unlocked|settle(?:d|ment)\s*(?:to|initiated))\b""", RegexOption.IGNORE_CASE)
     )
 

@@ -99,7 +99,11 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
 
     private val diagReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            refreshDiagLog()
+            if (intent?.action == SoundboxForegroundService.ACTION_FINISH_APP) {
+                finishAndRemoveTask()
+            } else {
+                refreshDiagLog()
+            }
         }
     }
 
@@ -179,6 +183,8 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
         setContentView(R.layout.activity_main)
 
         prefs = SoundboxPrefs(this)
+        // Reopening the app intentionally resumes background operation
+        prefs.userStopped = false
         syncClient = ShopSyncClient(prefs)
 
         bindViews()
@@ -193,7 +199,10 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
             showSetup()
         }
 
-        val filter = IntentFilter(UpiNotificationListener.ACTION_DIAG_UPDATED)
+        val filter = IntentFilter().apply {
+            addAction(UpiNotificationListener.ACTION_DIAG_UPDATED)
+            addAction(SoundboxForegroundService.ACTION_FINISH_APP)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(diagReceiver, filter, RECEIVER_NOT_EXPORTED)
         } else {
@@ -447,6 +456,26 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
             payments.clear()
             showSetup()
         }
+
+        val quitAction = View.OnClickListener {
+            quitAppPermanently()
+        }
+        findViewById<Button>(R.id.btnQuitTop).setOnClickListener(quitAction)
+        findViewById<Button>(R.id.btnQuitSettings).setOnClickListener(quitAction)
+    }
+
+    private fun quitAppPermanently() {
+        prefs.userStopped = true
+        if (bound) {
+            fgService?.setUiListener(null)
+            unbindService(serviceConn)
+            bound = false
+        }
+        val quitIntent = Intent(this, SoundboxForegroundService::class.java).apply {
+            action = SoundboxForegroundService.ACTION_QUIT
+        }
+        startService(quitIntent)
+        finishAndRemoveTask()
     }
 
     private fun setSettingsOpen(open: Boolean) {

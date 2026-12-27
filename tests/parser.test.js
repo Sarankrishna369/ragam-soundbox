@@ -96,4 +96,21 @@ describe('parsePaymentNotification', () => {
       true
     );
   });
+
+  it('parses exact Kotak Bank incoming SMS and rejects Kotak Sent SMS', () => {
+    const incoming = parsePaymentNotification({
+      title: 'VK-KOTAKB-S',
+      text: 'Received Rs.1.00 in your Kotak Bank AC 8415 from SARAN KRISHNA M S on 27-12-26.UPI Ref:296001246288',
+    });
+    assert.equal(incoming.ignored, false);
+    assert.equal(incoming.amount, 1);
+    assert.equal(incoming.sender, 'SARAN KRISHNA M S');
+    assert.equal(incoming.utr, '296001246288');
+
+    const outgoing = parsePaymentNotification({
+      title: 'VK-KOTAKB-S',
+      text: 'Sent Rs.58.00 from Kotak Bank A/c X8415 to Amazon Bill Pay on 26-12-26. UPI Ref 636039201738.',
+    });
+    assert.equal(outgoing.ignored, true);
+  });
 });
