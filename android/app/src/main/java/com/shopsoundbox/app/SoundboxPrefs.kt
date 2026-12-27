@@ -94,6 +94,14 @@ class SoundboxPrefs(context: Context) {
         get() = prefs.getBoolean("speak_locally", false)
         set(v) = prefs.edit().putBoolean("speak_locally", v).apply()
 
+    var cachedTodayTotal: Double
+        get() = prefs.getFloat("cached_today_total", 0f).toDouble()
+        set(v) = prefs.edit().putFloat("cached_today_total", v.toFloat()).apply()
+
+    var cachedTodayCount: Int
+        get() = prefs.getInt("cached_today_count", 0)
+        set(v) = prefs.edit().putInt("cached_today_count", v).apply()
+
     fun getQrFilter(): QrFilterConfig = QrFilterConfig(
         allowBankCreditAlerts = prefs.getBoolean("qr_allow_bank_credit", true),
         accountKeyword = prefs.getString("qr_account_keyword", "") ?: "",

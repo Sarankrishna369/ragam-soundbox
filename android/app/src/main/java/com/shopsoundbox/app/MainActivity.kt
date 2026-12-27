@@ -76,10 +76,14 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
     private lateinit var tvHeroAmount: TextView
     private lateinit var tvHeroDetails: TextView
     private lateinit var tvTodayTotal: TextView
+    private lateinit var tvTodayCount: TextView
     private lateinit var tvListeners: TextView
     private lateinit var llHistoryContainer: LinearLayout
 
     // Settings Views
+    private lateinit var panelQrFilterBox: View
+    private lateinit var panelDiagBox: View
+    private lateinit var panelVoiceBox: View
     private lateinit var cbAllowBankCredit: SwitchCompat
     private lateinit var etAccountKeyword: EditText
     private lateinit var etQrInput: EditText
@@ -322,9 +326,13 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
         tvHeroAmount = findViewById(R.id.tvHeroAmount)
         tvHeroDetails = findViewById(R.id.tvHeroDetails)
         tvTodayTotal = findViewById(R.id.tvTodayTotal)
+        tvTodayCount = findViewById(R.id.tvTodayCount)
         tvListeners = findViewById(R.id.tvListeners)
         llHistoryContainer = findViewById(R.id.llHistoryContainer)
 
+        panelQrFilterBox = findViewById(R.id.panelQrFilterBox)
+        panelDiagBox = findViewById(R.id.panelDiagBox)
+        panelVoiceBox = findViewById(R.id.panelVoiceBox)
         cbAllowBankCredit = findViewById(R.id.cbAllowBankCredit)
         etAccountKeyword = findViewById(R.id.etAccountKeyword)
         etQrInput = findViewById(R.id.etQrInput)
@@ -477,6 +485,17 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
             toast("Voice settings saved ✓")
         }
 
+        findViewById<Button>(R.id.btnMenuQrFilter).setOnClickListener {
+            toggleSubPanel(panelQrFilterBox)
+        }
+        findViewById<Button>(R.id.btnMenuDiagLog).setOnClickListener {
+            refreshDiagLog()
+            toggleSubPanel(panelDiagBox)
+        }
+        findViewById<Button>(R.id.btnMenuVoice).setOnClickListener {
+            toggleSubPanel(panelVoiceBox)
+        }
+
         findViewById<Button>(R.id.btnSwitchShop).setOnClickListener {
             stopForegroundAndUnbind()
             prefs.clearShop()
@@ -505,12 +524,25 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
         finishAndRemoveTask()
     }
 
+    private fun toggleSubPanel(target: View) {
+        val willShow = target.visibility != View.VISIBLE
+        panelQrFilterBox.visibility = View.GONE
+        panelDiagBox.visibility = View.GONE
+        panelVoiceBox.visibility = View.GONE
+        target.visibility = if (willShow) View.VISIBLE else View.GONE
+    }
+
     private fun setSettingsOpen(open: Boolean) {
         inSettings = open
         panelHome.visibility = if (open) View.GONE else View.VISIBLE
         panelSettings.visibility = if (open) View.VISIBLE else View.GONE
         btnSettings.text = if (open) "Back" else "Settings"
-        if (open) refreshDiagLog()
+        if (open) {
+            panelQrFilterBox.visibility = View.GONE
+            panelDiagBox.visibility = View.GONE
+            panelVoiceBox.visibility = View.GONE
+            refreshDiagLog()
+        }
     }
 
     private fun copyToClipboard(label: String, text: String) {
@@ -536,6 +568,7 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
 
         payments.clear()
         payments.addAll(prefs.loadCachedPayments())
+        updateTodaySummary(prefs.cachedTodayTotal, maxOf(prefs.cachedTodayCount, payments.size))
         renderPayments()
 
         val qrCfg = prefs.getQrFilter()
@@ -740,6 +773,13 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
         return fmt.format(amount)
     }
 
+    private fun updateTodaySummary(total: Double, count: Int) {
+        prefs.cachedTodayTotal = total
+        prefs.cachedTodayCount = count
+        tvTodayTotal.text = formatInr(total)
+        tvTodayCount.text = "$count payment${if (count == 1) "" else "s"} today"
+    }
+
     override fun onConnectionState(connected: Boolean, label: String) {
         connectionLabel = label
         updateMetaHeader()
@@ -751,7 +791,7 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
         listenerNames: List<String>,
         payments: List<PaymentEvent>
     ) {
-        tvTodayTotal.text = formatInr(todayTotal)
+        updateTodaySummary(todayTotal, todayCount)
         val n = listenerNames.size
         tvListeners.text = "$n online"
         if (payments.isNotEmpty()) {
@@ -765,9 +805,9 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
         if (payments.none { it.id == payment.id }) {
             payments.add(0, payment)
         }
-        if (todayTotal > 0.0) {
-            tvTodayTotal.text = formatInr(todayTotal)
-        }
+        val nextCount = if (todayCount > 0) todayCount else prefs.cachedTodayCount + 1
+        val nextTotal = if (todayTotal > 0.0) todayTotal else prefs.cachedTodayTotal + payment.amount
+        updateTodaySummary(nextTotal, nextCount)
         renderPayments()
     }
 
@@ -778,7 +818,7 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
 
     override fun onCleared() {
         payments.clear()
-        tvTodayTotal.text = "₹0"
+        updateTodaySummary(0.0, 0)
         renderPayments()
     }
 
