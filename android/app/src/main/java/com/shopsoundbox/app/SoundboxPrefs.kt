@@ -20,11 +20,12 @@ data class QrSlot(
     val rawInput: String = "",
     val vpa: String = "",
     val merchantName: String = "",
-    val appFilter: String = "none" // none, business_only, gpay_business, phonepe_business, paytm_business, gpay, phonepe, paytm, bhim
+    val appFilter: String = "none"
 )
 
 data class QrFilterConfig(
-    val ignoreBankSms: Boolean = true,
+    val allowBankCreditAlerts: Boolean = true,
+    val accountKeyword: String = "",
     val strictMatch: Boolean = false,
     val qr1: QrSlot = QrSlot(appFilter = "all_upi"),
     val qr2: QrSlot = QrSlot(appFilter = "none")
@@ -33,9 +34,8 @@ data class QrFilterConfig(
 class SoundboxPrefs(context: Context) {
     private val prefs = context.getSharedPreferences("shop_soundbox_prefs", Context.MODE_PRIVATE)
 
-    var role: String
+    val role: String
         get() = if (BuildConfig.IS_COUNTER_APP) "sender" else "receiver"
-        set(_) {}
 
     var serverUrl: String
         get() = prefs.getString("server_url", "https://ragam-soundbox.onrender.com") ?: "https://ragam-soundbox.onrender.com"
@@ -80,21 +80,14 @@ class SoundboxPrefs(context: Context) {
         get() = prefs.getBoolean("speak_locally", false)
         set(v) = prefs.edit().putBoolean("speak_locally", v).apply()
 
-    var smsBackupEnabled: Boolean
-        get() = prefs.getBoolean("sms_backup_enabled", false)
-        set(v) = prefs.edit().putBoolean("sms_backup_enabled", v).apply()
-
-    var smsTargetPhone: String
-        get() = prefs.getString("sms_target_phone", "") ?: ""
-        set(v) = prefs.edit().putString("sms_target_phone", v.trim()).apply()
-
     fun getQrFilter(): QrFilterConfig = QrFilterConfig(
-        ignoreBankSms = prefs.getBoolean("qr_ignore_sms", true),
+        allowBankCreditAlerts = prefs.getBoolean("qr_allow_bank_credit", true),
+        accountKeyword = prefs.getString("qr_account_keyword", "") ?: "",
         strictMatch = prefs.getBoolean("qr_strict", false),
         qr1 = QrSlot(
-            rawInput = prefs.getString("qr1_raw", prefs.getString("qr_raw", "") ?: "") ?: "",
-            vpa = prefs.getString("qr1_vpa", prefs.getString("qr_vpa", "") ?: "") ?: "",
-            merchantName = prefs.getString("qr1_merchant", prefs.getString("qr_merchant", "") ?: "") ?: "",
+            rawInput = prefs.getString("qr1_raw", "") ?: "",
+            vpa = prefs.getString("qr1_vpa", "") ?: "",
+            merchantName = prefs.getString("qr1_merchant", "") ?: "",
             appFilter = prefs.getString("qr1_app", "all_upi") ?: "all_upi"
         ),
         qr2 = QrSlot(
@@ -106,7 +99,8 @@ class SoundboxPrefs(context: Context) {
     )
 
     fun saveQrFilter(
-        ignoreBankSms: Boolean,
+        allowBankCreditAlerts: Boolean,
+        accountKeyword: String,
         strictMatch: Boolean,
         qr1Raw: String,
         qr1App: String,
@@ -118,7 +112,8 @@ class SoundboxPrefs(context: Context) {
         val p2 = parseQrInput(qr2Raw)
         val eff2 = if (qr2App == "auto") p2.suggestedAppFilter else qr2App
         prefs.edit()
-            .putBoolean("qr_ignore_sms", ignoreBankSms)
+            .putBoolean("qr_allow_bank_credit", allowBankCreditAlerts)
+            .putString("qr_account_keyword", accountKeyword.trim())
             .putBoolean("qr_strict", strictMatch)
             .putString("qr1_raw", qr1Raw.trim())
             .putString("qr1_vpa", p1.vpa)
@@ -149,7 +144,6 @@ class SoundboxPrefs(context: Context) {
         } else {
             merchant = trimmed
         }
-
         return ParsedQr(vpa, merchant, "all_upi")
     }
 

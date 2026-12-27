@@ -33,6 +33,11 @@ object PaymentParser {
         "com.naviapp" to "Navi UPI",
         "com.freecharge.android" to "Freecharge",
         "com.mobikwik_new" to "MobiKwik",
+        // Kotak Mahindra & Indian Bank Apps
+        "com.msf.kbank.mobile" to "Kotak Bank",
+        "com.kotak811" to "Kotak811",
+        "com.kotak.bank.mobile" to "Kotak Bank",
+        "com.kotak.merchant" to "Kotak Merchant",
         "com.csam.icici.bank.imobile" to "iMobile",
         "com.sbi.lotusintouch" to "YONO SBI",
         "com.sbi.upi" to "BHIM SBI Pay",
@@ -49,13 +54,15 @@ object PaymentParser {
         "com.paytm.business",
         "com.one97.paytm.business",
         "com.paytm.merchants",
-        "com.bharatpe.merchant"
+        "com.bharatpe.merchant",
+        "com.kotak.merchant"
     )
 
-    private val REJECT_PATTERNS = listOf(
+    // First-line security filter: immediately drops OTPs, logins, debits, and collect requests
+    private val SENSITIVE_OR_REJECT_PATTERNS = listOf(
+        Regex("""\b(otp|one[\s-]*time\s*password|verification\s*code|passcode|cvv|mpin|upi\s*pin|password|login\s*code)\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(requested|requesting|collect\s*request|payment\s*request|has\s*requested|sent\s*(?:you\s*)?a\s*request|approve\s*(?:to\s*)?pay)\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(declined|failed|unsuccessful|expired|cancelled|canceled|reversed|pending|processing|timed\s*out)\b""", RegexOption.IGNORE_CASE),
-        Regex("""\b(otp|one[\s-]*time\s*password|verification\s*code|cvv|mpin|upi\s*pin)\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(debited|withdrawn|spent|deducted|you\s*paid|you\s*sent|paid\s*to|sent\s*to|transferred\s*to|transfer\s*to|auto[\s-]*pay|mandate|recharge\s*successful|bill\s*paid)\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(cashback\s*offer|win\s*up\s*to|flat\s*\d+%\s*off|scratch\s*card|reward\s*unlocked|settle(?:d|ment)\s*(?:to|initiated))\b""", RegexOption.IGNORE_CASE)
     )
@@ -80,23 +87,32 @@ object PaymentParser {
     )
     private val UTR_12_DIGITS = Regex("""\b([0-9]{12})\b""")
 
-    fun isSmsPackage(packageName: String): Boolean {
-        val pkg = packageName.lowercase(Locale.ROOT)
-        return pkg == "sms" ||
-            pkg.contains("messaging") ||
-            pkg.contains("mms") ||
-            pkg.contains("sms")
+    fun isSensitiveOrRejected(title: String, text: String): String? {
+        val combined = "$title $text".trim()
+        if (combined.isEmpty()) return "Empty notification"
+        for (p in SENSITIVE_OR_REJECT_PATTERNS) {
+            if (p.containsMatchIn(combined)) {
+                return "OTP/request/debit blocked"
+            }
+        }
+        return null
     }
 
-    fun isKnownUpiPackage(packageName: String): Boolean {
+    fun isKnownUpiOrBankPackage(packageName: String): Boolean {
         val pkg = packageName.lowercase(Locale.ROOT)
-        if (isSmsPackage(pkg)) return false
         return PACKAGE_APP_MAP.containsKey(pkg) ||
             pkg.contains("paisa") ||
             pkg.contains("phonepe") ||
             pkg.contains("paytm") ||
             pkg.contains("bharatpe") ||
+            pkg.contains("kotak") ||
+            pkg.contains("kbank") ||
             pkg.contains("upi")
+    }
+
+    private fun isSmsOrMessagingPackage(packageName: String): Boolean {
+        val pkg = packageName.lowercase(Locale.ROOT)
+        return pkg.contains("messaging") || pkg.contains("mms") || pkg.contains("sms")
     }
 
     private fun slotMatches(
@@ -108,8 +124,9 @@ object PaymentParser {
         if (slot.appFilter == "none") return false
 
         val pkgMatch = when (slot.appFilter) {
-            "all_upi" -> isKnownUpiPackage(pkg)
+            "all_upi" -> isKnownUpiOrBankPackage(pkg) || isSmsOrMessagingPackage(pkg)
             "business_only" -> pkg in BUSINESS_PACKAGES
+            "kotak_bank" -> pkg.contains("kotak") || pkg.contains("kbank") || combinedLower.contains("kotak")
             "gpay_business" -> pkg == "com.google.android.apps.nbu.paisa.merchant"
             "phonepe_business" -> pkg == "com.phonepe.app.business"
             "paytm_business" -> pkg in setOf("com.paytm.business", "com.one97.paytm.business", "com.paytm.merchants")
@@ -132,16 +149,35 @@ object PaymentParser {
 
     fun matchesQrFilter(packageName: String, title: String, text: String, filter: QrFilterConfig): Pair<Boolean, String> {
         val pkg = packageName.lowercase(Locale.ROOT)
-        if (isSmsPackage(pkg)) {
-            return false to "SMS/OTP blocked for security"
+        val combinedLower = "$title $text".lowercase(Locale.ROOT)
+
+        // If notification comes from messaging/SMS, ONLY allow if Bank Credit Alerts is enabled AND it explicitly mentions credited/received
+        if (isSmsOrMessagingPackage(pkg)) {
+            if (!filter.allowBankCreditAlerts) {
+                return false to "Bank credit alerts disabled"
+            }
+            if (!combinedLower.contains("credited") && !combinedLower.contains("received")) {
+                return false to "Not a bank credit alert"
+            }
         }
 
-        val combinedLower = "$title $text".lowercase(Locale.ROOT)
+        // Optional Bank / Account keyword filter (e.g., "kotak" or last 4 digits "1234")
+        if (filter.accountKeyword.isNotBlank()) {
+            val kw = filter.accountKeyword.trim().lowercase(Locale.ROOT)
+            if (!combinedLower.contains(kw)) {
+                return false to "Does not match keyword '$kw'"
+            }
+        }
+
+        // Bank credit alert containing "credited" passes when allowBankCreditAlerts is on
+        val isCreditBanner = filter.allowBankCreditAlerts &&
+            (combinedLower.contains("credited") || combinedLower.contains("kotak"))
+
         val match1 = slotMatches(pkg, combinedLower, filter.qr1, filter.strictMatch)
         val match2 = slotMatches(pkg, combinedLower, filter.qr2, filter.strictMatch)
 
-        if (!match1 && !match2) {
-            return false to "Filtered out by Store QR ($pkg)"
+        if (!match1 && !match2 && !isCreditBanner) {
+            return false to "Filtered out by QR/Bank settings"
         }
         return true to ""
     }
@@ -152,6 +188,7 @@ object PaymentParser {
 
         val combined = "$title $text".lowercase(Locale.ROOT)
         return when {
+            combined.contains("kotak") -> "Kotak Bank"
             combined.contains("google pay for business") || combined.contains("gpay business") -> "GPay Business"
             combined.contains("google pay") || combined.contains("gpay") -> "GPay"
             combined.contains("phonepe business") -> "PhonePe Business"
@@ -160,6 +197,7 @@ object PaymentParser {
             combined.contains("paytm") -> "Paytm"
             combined.contains("bharatpe") -> "BharatPe"
             combined.contains("bhim") -> "BHIM"
+            combined.contains("credited") -> "Bank Credit"
             else -> "UPI"
         }
     }
@@ -169,12 +207,9 @@ object PaymentParser {
         val safeTitle = title.trim()
         val safeText = text.trim()
         val combined = "$safeTitle $safeText".trim()
-        if (combined.isEmpty()) return ParsedNotification(true, "Empty notification")
 
-        for (p in REJECT_PATTERNS) {
-            if (p.containsMatchIn(combined)) {
-                return ParsedNotification(true, "Rejected outgoing/request/OTP")
-            }
+        isSensitiveOrRejected(safeTitle, safeText)?.let { reason ->
+            return ParsedNotification(true, reason)
         }
 
         val isBizApp = pkg in BUSINESS_PACKAGES
@@ -204,7 +239,7 @@ object PaymentParser {
                     val cleaned = m.groupValues[1]
                         .replace(Regex("""\s+"""), " ")
                         .trim('-', ':', '.', ' ')
-                    if (cleaned.isNotBlank() && !Regex("""^(upi|customer|user|a/c|account|payment|money)$""", RegexOption.IGNORE_CASE).matches(cleaned)) {
+                    if (cleaned.isNotBlank() && !Regex("""^(upi|customer|user|a/c|account|payment|money|rs|inr)$""", RegexOption.IGNORE_CASE).matches(cleaned)) {
                         sender = cleaned.take(48)
                         break@outer
                     }

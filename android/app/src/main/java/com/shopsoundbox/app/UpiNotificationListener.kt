@@ -29,7 +29,6 @@ class UpiNotificationListener : NotificationListenerService() {
 
         val pkg = sbn.packageName ?: return
         if (pkg == applicationContext.packageName) return
-        if (!PaymentParser.isKnownUpiPackage(pkg)) return
 
         val extras = sbn.notification?.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
@@ -45,32 +44,44 @@ class UpiNotificationListener : NotificationListenerService() {
             .distinct()
             .joinToString(" ")
 
+        // 1. FIRST-LINE SECURITY: drop OTPs, logins, debits, and requests instantly in memory
+        if (PaymentParser.isSensitiveOrRejected(title, text) != null) {
+            return
+        }
+
+        val qrFilter = prefs.getQrFilter()
+        val lowerCombined = "$title $text".lowercase(Locale.ROOT)
+        val isKnownApp = PaymentParser.isKnownUpiOrBankPackage(pkg)
+        val isExplicitBankCredit = qrFilter.allowBankCreditAlerts &&
+            (lowerCombined.contains("credited") || lowerCombined.contains("kotak"))
+
+        if (!isKnownApp && !isExplicitBankCredit) return
+
         val appLabel = PaymentParser.detectApp(pkg, title, text)
         val ts = timeFmt.format(Date())
 
-        // 1. Check Store QR filter
-        val qrFilter = prefs.getQrFilter()
+        // 2. Check Bank/Account keyword & QR slots
         val (matchesQr, filterReason) = PaymentParser.matchesQrFilter(pkg, title, text, qrFilter)
         if (!matchesQr) {
             recordDiag("$ts • $appLabel • $filterReason")
             return
         }
 
-        // 2. Parse payment & strictly block OTPs/requests/debits locally (never sent to server)
+        // 3. Parse credit amount (never uploads raw text)
         val parsed = PaymentParser.parse(pkg, title, text)
         if (parsed.ignored) {
             recordDiag("$ts • $appLabel • Skipped (${parsed.reason})")
             return
         }
 
-        // 3. Short-window deduplication (12s)
+        // 4. Short-window deduplication (12s)
         val dedupeKey = "${parsed.amount}|${parsed.sender.lowercase()}|${parsed.utr ?: parsed.app}"
         val now = System.currentTimeMillis()
         val prev = recentHashes[dedupeKey]
         if (prev != null && now - prev < 12_000L) return
         recentHashes[dedupeKey] = now
 
-        // 4. Send ONLY amount, sender, app, utr (NEVER raw text or SMS)
+        // 5. Send ONLY amount, sender, app, utr
         syncClient.sendVerifiedPayment(
             amount = parsed.amount,
             sender = parsed.sender,
