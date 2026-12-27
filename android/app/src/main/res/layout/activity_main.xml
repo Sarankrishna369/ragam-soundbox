@@ -7,13 +7,17 @@
     <ScrollView
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:fillViewport="true">
+        android:fillViewport="true"
+        android:scrollbars="none">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:paddingStart="18dp"
+            android:paddingTop="14dp"
+            android:paddingEnd="18dp"
+            android:paddingBottom="28dp">
 
             <!-- ==================== SETUP SECTION ==================== -->
             <LinearLayout
@@ -28,15 +32,16 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:orientation="vertical"
-                    android:paddingTop="24dp"
-                    android:paddingBottom="20dp">
+                    android:paddingTop="32dp"
+                    android:paddingBottom="24dp">
 
                     <ImageView
-                        android:layout_width="80dp"
-                        android:layout_height="80dp"
-                        android:background="@drawable/bg_card"
+                        android:layout_width="88dp"
+                        android:layout_height="88dp"
+                        android:background="@drawable/bg_splash_medallion"
                         android:contentDescription="RAGAM Logo"
-                        android:padding="10dp"
+                        android:elevation="6dp"
+                        android:padding="14dp"
                         android:scaleType="fitCenter"
                         android:src="@drawable/ragam_logo" />
 
@@ -44,10 +49,11 @@
                         android:id="@+id/tvSetupAppTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
+                        android:layout_marginTop="16dp"
+                        android:letterSpacing="0.04"
                         android:text="RAGAM"
                         android:textColor="@color/text_primary"
-                        android:textSize="23sp"
+                        android:textSize="24sp"
                         android:textStyle="bold" />
 
                     <TextView
@@ -61,63 +67,87 @@
                         android:textSize="13sp" />
                 </LinearLayout>
 
-                <!-- COUNTER SETUP (Create Store Only - One Way) -->
+                <!-- COUNTER SETUP -->
                 <LinearLayout
                     android:id="@+id/cardCounterSetup"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
+                    android:layout_marginBottom="14dp"
                     android:background="@drawable/bg_card"
+                    android:elevation="2dp"
                     android:orientation="vertical"
-                    android:padding="18dp">
+                    android:padding="20dp">
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Start RAGAM Counter"
+                        android:text="Set up your store"
                         android:textColor="@color/text_primary"
-                        android:textSize="16sp"
+                        android:textSize="17sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Enter your store name and optional PIN to generate a pairing code for your Soundbox phone."
+                        android:text="Create your store to generate a private pairing key for your Soundbox phone."
                         android:textColor="@color/text_muted"
-                        android:textSize="12sp" />
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:letterSpacing="0.06"
+                        android:text="STORE NAME"
+                        android:textColor="@color/text_muted"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
 
                     <EditText
                         android:id="@+id/etCreateShopName"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="6dp"
                         android:background="@drawable/bg_input"
-                        android:hint="Store Name"
-                        android:padding="12dp"
+                        android:hint="RAGAM"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
                         android:text="RAGAM"
                         android:textColor="@color/text_primary"
-                        android:textSize="14sp" />
+                        android:textSize="15sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:letterSpacing="0.06"
+                        android:text="SECURITY PIN (OPTIONAL)"
+                        android:textColor="@color/text_muted"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
 
                     <EditText
                         android:id="@+id/etCreateShopPin"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="6dp"
                         android:background="@drawable/bg_input"
-                        android:hint="4-Digit PIN (optional)"
+                        android:hint="4-digit PIN"
                         android:inputType="numberPassword"
-                        android:padding="12dp"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
                         android:textColor="@color/text_primary"
                         android:textColorHint="@color/text_muted"
-                        android:textSize="14sp" />
+                        android:textSize="15sp" />
 
                     <Button
                         android:id="@+id/btnCreateShop"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="14dp"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="18dp"
                         android:background="@drawable/bg_btn_primary"
+                        android:elevation="3dp"
                         android:text="Start Counter"
                         android:textAllCaps="false"
                         android:textColor="#FFFFFF"
@@ -125,15 +155,16 @@
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <!-- SOUNDBOX SETUP (Paste Pairing Code Only - One Way) -->
+                <!-- SOUNDBOX SETUP -->
                 <LinearLayout
                     android:id="@+id/cardSoundboxSetup"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="12dp"
+                    android:layout_marginBottom="14dp"
                     android:background="@drawable/bg_card"
+                    android:elevation="2dp"
                     android:orientation="vertical"
-                    android:padding="18dp"
+                    android:padding="20dp"
                     android:visibility="gone">
 
                     <TextView
@@ -141,35 +172,47 @@
                         android:layout_height="wrap_content"
                         android:text="Connect to RAGAM Counter"
                         android:textColor="@color/text_primary"
-                        android:textSize="16sp"
+                        android:textSize="17sp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="In RAGAM Counter on your father's phone, open Settings -> Copy Pairing Code, then tap below."
+                        android:text="Open RAGAM Counter → Settings → Copy Pairing Code, then tap Connect below."
                         android:textColor="@color/text_muted"
-                        android:textSize="12sp" />
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:letterSpacing="0.06"
+                        android:text="PAIRING CODE"
+                        android:textColor="@color/text_muted"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
 
                     <EditText
                         android:id="@+id/etPairingCode"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="6dp"
                         android:background="@drawable/bg_input"
-                        android:hint="Paste pairing code (or tap button below)"
-                        android:padding="11dp"
+                        android:hint="Auto-fills from clipboard on tap"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
                         android:textColor="@color/text_primary"
                         android:textColorHint="@color/text_muted"
-                        android:textSize="12sp" />
+                        android:textSize="13sp" />
 
                     <Button
                         android:id="@+id/btnPasteAndConnect"
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginTop="12dp"
+                        android:layout_height="52dp"
+                        android:layout_marginTop="16dp"
                         android:background="@drawable/bg_btn_primary"
+                        android:elevation="3dp"
                         android:text="Paste Pairing Code &amp; Connect"
                         android:textAllCaps="false"
                         android:textColor="#FFFFFF"
@@ -178,10 +221,19 @@
                 </LinearLayout>
 
                 <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:paddingTop="4dp"
+                    android:text="Secured • Zero SMS or OTP access"
+                    android:textColor="@color/emerald"
+                    android:textSize="12sp" />
+
+                <TextView
                     android:id="@+id/tvSetupStatus"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="10dp"
                     android:gravity="center"
                     android:textColor="@color/amber"
                     android:textSize="13sp"
@@ -196,21 +248,22 @@
                 android:orientation="vertical"
                 android:visibility="gone">
 
-                <!-- Top Header with Logo & Single Settings Button -->
+                <!-- Minimal Studio Header -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="14dp"
+                    android:layout_marginBottom="16dp"
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
                     <ImageView
-                        android:layout_width="42dp"
-                        android:layout_height="42dp"
-                        android:layout_marginEnd="10dp"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:layout_marginEnd="12dp"
                         android:background="@drawable/bg_card"
                         android:contentDescription="RAGAM"
-                        android:padding="5dp"
+                        android:elevation="2dp"
+                        android:padding="7dp"
                         android:scaleType="fitCenter"
                         android:src="@drawable/ragam_logo" />
 
@@ -226,7 +279,7 @@
                             android:layout_height="wrap_content"
                             android:text="RAGAM"
                             android:textColor="@color/text_primary"
-                            android:textSize="17sp"
+                            android:textSize="18sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -235,17 +288,17 @@
                             android:layout_height="wrap_content"
                             android:text="SHOP-0000 • Connecting"
                             android:textColor="@color/text_muted"
-                            android:textSize="11sp" />
+                            android:textSize="12sp" />
                     </LinearLayout>
 
                     <Button
                         android:id="@+id/btnSettings"
                         android:layout_width="wrap_content"
                         android:layout_height="36dp"
-                        android:layout_marginEnd="6dp"
+                        android:layout_marginEnd="8dp"
                         android:background="@drawable/bg_btn_secondary"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="12dp"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
                         android:text="Settings"
                         android:textAllCaps="false"
                         android:textColor="@color/text_primary"
@@ -256,9 +309,9 @@
                         android:id="@+id/btnQuitTop"
                         android:layout_width="wrap_content"
                         android:layout_height="36dp"
-                        android:background="@drawable/bg_btn_secondary"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="12dp"
+                        android:background="@drawable/bg_pill_quit"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
                         android:text="Quit"
                         android:textAllCaps="false"
                         android:textColor="@color/danger"
@@ -273,14 +326,15 @@
                     android:layout_height="wrap_content"
                     android:orientation="vertical">
 
-                    <!-- Collection Card -->
+                    <!-- Deep Obsidian-Emerald Hero Card -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="12dp"
+                        android:layout_marginBottom="16dp"
                         android:background="@drawable/bg_hero_card"
+                        android:elevation="6dp"
                         android:orientation="vertical"
-                        android:padding="18dp">
+                        android:padding="20dp">
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -292,9 +346,10 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Today's Collection"
-                                android:textColor="@color/text_muted"
-                                android:textSize="12sp"
+                                android:letterSpacing="0.08"
+                                android:text="TODAY'S COLLECTION"
+                                android:textColor="#A7F3D0"
+                                android:textSize="11sp"
                                 android:textStyle="bold" />
 
                             <TextView
@@ -302,12 +357,12 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:background="@drawable/bg_badge_verified"
-                                android:paddingStart="9dp"
-                                android:paddingTop="3dp"
-                                android:paddingEnd="9dp"
-                                android:paddingBottom="3dp"
+                                android:paddingStart="10dp"
+                                android:paddingTop="4dp"
+                                android:paddingEnd="10dp"
+                                android:paddingBottom="4dp"
                                 android:text="0 online"
-                                android:textColor="@color/emerald"
+                                android:textColor="#6EE7B7"
                                 android:textSize="11sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -316,20 +371,22 @@
                             android:id="@+id/tvTodayTotal"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
+                            android:layout_marginTop="6dp"
+                            android:fontFeatureSettings="tnum"
                             android:text="₹0"
-                            android:textColor="@color/text_primary"
-                            android:textSize="36sp"
+                            android:textColor="#FFFFFF"
+                            android:textSize="40sp"
                             android:textStyle="bold" />
 
+                        <!-- Frosted Glass Latest Payment Strip -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="12dp"
-                            android:background="@drawable/bg_input"
+                            android:layout_marginTop="16dp"
+                            android:background="@drawable/bg_hero_glass"
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
-                            android:padding="12dp">
+                            android:padding="14dp">
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -342,8 +399,8 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="Waiting for incoming payment..."
-                                    android:textColor="@color/text_primary"
-                                    android:textSize="13sp"
+                                    android:textColor="#FFFFFF"
+                                    android:textSize="14sp"
                                     android:textStyle="bold" />
 
                                 <TextView
@@ -352,7 +409,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="2dp"
                                     android:text="Listening live"
-                                    android:textColor="@color/emerald"
+                                    android:textColor="#A7F3D0"
                                     android:textSize="11sp" />
                             </LinearLayout>
 
@@ -360,9 +417,10 @@
                                 android:id="@+id/tvHeroAmount"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
+                                android:fontFeatureSettings="tnum"
                                 android:text="₹0"
-                                android:textColor="@color/emerald"
-                                android:textSize="18sp"
+                                android:textColor="#34D399"
+                                android:textSize="20sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
                     </LinearLayout>
@@ -372,14 +430,16 @@
                         android:id="@+id/counterHomeActions"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
                         android:orientation="vertical">
 
                         <Button
                             android:id="@+id/btnTestVerified"
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:layout_marginBottom="8dp"
+                            android:layout_height="48dp"
+                            android:layout_marginBottom="10dp"
                             android:background="@drawable/bg_btn_primary"
+                            android:elevation="2dp"
                             android:text="Send Test ₹150 to Soundbox"
                             android:textAllCaps="false"
                             android:textColor="#FFFFFF"
@@ -390,7 +450,7 @@
                             android:id="@+id/tvStepListenerStatus"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginBottom="10dp"
+                            android:layout_marginBottom="8dp"
                             android:text="Checking notification access..."
                             android:textColor="@color/amber"
                             android:textSize="12sp" />
@@ -399,10 +459,12 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="8dp"
-                        android:text="Recent Payments"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginBottom="10dp"
+                        android:letterSpacing="0.08"
+                        android:text="RECENT PAYMENTS"
                         android:textColor="@color/text_muted"
-                        android:textSize="13sp"
+                        android:textSize="11sp"
                         android:textStyle="bold" />
 
                     <LinearLayout
@@ -410,6 +472,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:background="@drawable/bg_card"
+                        android:elevation="2dp"
                         android:orientation="vertical" />
                 </LinearLayout>
 
@@ -428,19 +491,31 @@
                         android:layout_height="wrap_content"
                         android:orientation="vertical">
 
-                        <!-- 1. Notification Permission -->
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:layout_marginBottom="8dp"
+                            android:letterSpacing="0.08"
+                            android:text="ALERTS &amp; PAIRING"
+                            android:textColor="@color/text_muted"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <!-- Notification Permission -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginBottom="12dp"
                             android:background="@drawable/bg_card"
+                            android:elevation="2dp"
                             android:orientation="vertical"
-                            android:padding="16dp">
+                            android:padding="18dp">
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="1. Payment Notification Access"
+                                android:text="Payment Notification Access"
                                 android:textColor="@color/text_primary"
                                 android:textSize="15sp"
                                 android:textStyle="bold" />
@@ -449,15 +524,15 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="4dp"
-                                android:text="Zero SMS permissions used. OTPs and debits are blocked automatically."
+                                android:text="Zero SMS permissions used. OTPs and debits are blocked locally."
                                 android:textColor="@color/emerald"
                                 android:textSize="12sp" />
 
                             <Button
                                 android:id="@+id/btnGrantListener"
                                 android:layout_width="match_parent"
-                                android:layout_height="44dp"
-                                android:layout_marginTop="10dp"
+                                android:layout_height="46dp"
+                                android:layout_marginTop="12dp"
                                 android:background="@drawable/bg_btn_primary"
                                 android:text="Allow Payment Notifications"
                                 android:textAllCaps="false"
@@ -465,19 +540,20 @@
                                 android:textStyle="bold" />
                         </LinearLayout>
 
-                        <!-- 2. One-Way Pair Soundbox -->
+                        <!-- One-Way Pair Soundbox -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginBottom="12dp"
+                            android:layout_marginBottom="14dp"
                             android:background="@drawable/bg_card"
+                            android:elevation="2dp"
                             android:orientation="vertical"
-                            android:padding="16dp">
+                            android:padding="18dp">
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="2. Pair Soundbox Phone"
+                                android:text="Pair Soundbox Phone"
                                 android:textColor="@color/text_primary"
                                 android:textSize="15sp"
                                 android:textStyle="bold" />
@@ -494,8 +570,8 @@
                             <Button
                                 android:id="@+id/btnCopyPairing"
                                 android:layout_width="match_parent"
-                                android:layout_height="44dp"
-                                android:layout_marginTop="10dp"
+                                android:layout_height="46dp"
+                                android:layout_marginTop="12dp"
                                 android:background="@drawable/bg_btn_primary"
                                 android:text="Copy Pairing Code for Soundbox"
                                 android:textAllCaps="false"
@@ -503,56 +579,62 @@
                                 android:textStyle="bold" />
                         </LinearLayout>
 
-                        <!-- 3. Kotak / Bank & 2-QR Filter -->
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="4dp"
+                            android:layout_marginBottom="8dp"
+                            android:letterSpacing="0.08"
+                            android:text="BANK &amp; QR FILTERS"
+                            android:textColor="@color/text_muted"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <!-- Kotak / Bank & 2-QR Filter -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginBottom="12dp"
+                            android:layout_marginBottom="14dp"
                             android:background="@drawable/bg_card"
+                            android:elevation="2dp"
                             android:orientation="vertical"
-                            android:padding="16dp">
+                            android:padding="18dp">
 
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="3. Kotak Bank &amp; 2-QR Filter"
-                                android:textColor="@color/text_primary"
-                                android:textSize="15sp"
-                                android:textStyle="bold" />
-
-                            <CheckBox
+                            <androidx.appcompat.widget.SwitchCompat
                                 android:id="@+id/cbAllowBankCredit"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
                                 android:checked="true"
-                                android:text="Allow 'credited to...' bank notifications (OTPs always blocked)"
+                                android:text="Allow 'credited / received' bank alerts"
                                 android:textColor="@color/text_primary"
-                                android:textSize="13sp" />
+                                android:textSize="14sp" />
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:text="Bank / Account Keyword (e.g. kotak or last 4 digits)"
+                                android:layout_marginTop="12dp"
+                                android:letterSpacing="0.05"
+                                android:text="BANK OR ACCOUNT KEYWORD"
                                 android:textColor="@color/text_muted"
-                                android:textSize="12sp" />
+                                android:textSize="11sp"
+                                android:textStyle="bold" />
 
                             <LinearLayout
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
+                                android:layout_marginTop="6dp"
                                 android:orientation="horizontal">
 
                                 <EditText
                                     android:id="@+id/etAccountKeyword"
                                     android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginEnd="6dp"
+                                    android:layout_height="44dp"
+                                    android:layout_marginEnd="8dp"
                                     android:layout_weight="1"
                                     android:background="@drawable/bg_input"
-                                    android:hint="Optional: kotak or 1234"
-                                    android:padding="10dp"
+                                    android:hint="e.g. kotak or 8415"
+                                    android:paddingStart="12dp"
+                                    android:paddingEnd="12dp"
                                     android:textColor="@color/text_primary"
                                     android:textColorHint="@color/text_muted"
                                     android:textSize="13sp" />
@@ -560,34 +642,36 @@
                                 <Button
                                     android:id="@+id/btnFillKotak"
                                     android:layout_width="wrap_content"
-                                    android:layout_height="40dp"
+                                    android:layout_height="44dp"
                                     android:background="@drawable/bg_btn_secondary"
-                                    android:paddingStart="12dp"
-                                    android:paddingEnd="12dp"
+                                    android:paddingStart="14dp"
+                                    android:paddingEnd="14dp"
                                     android:text="Kotak"
                                     android:textAllCaps="false"
                                     android:textColor="@color/blue"
-                                    android:textSize="12sp"
+                                    android:textSize="13sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Shop QR #1"
-                                android:textColor="@color/text_primary"
-                                android:textSize="12sp"
+                                android:layout_marginTop="14dp"
+                                android:letterSpacing="0.05"
+                                android:text="SHOP QR #1"
+                                android:textColor="@color/text_muted"
+                                android:textSize="11sp"
                                 android:textStyle="bold" />
 
                             <EditText
                                 android:id="@+id/etQrInput"
                                 android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
+                                android:layout_height="44dp"
+                                android:layout_marginTop="6dp"
                                 android:background="@drawable/bg_input"
                                 android:hint="Optional QR link or UPI ID"
-                                android:padding="10dp"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp"
                                 android:textColor="@color/text_primary"
                                 android:textColorHint="@color/text_muted"
                                 android:textSize="13sp" />
@@ -595,27 +679,29 @@
                             <Spinner
                                 android:id="@+id/spQrAppFilter"
                                 android:layout_width="match_parent"
-                                android:layout_height="42dp"
+                                android:layout_height="44dp"
                                 android:layout_marginTop="6dp"
                                 android:background="@drawable/bg_input" />
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Shop QR #2 (Optional)"
-                                android:textColor="@color/text_primary"
-                                android:textSize="12sp"
+                                android:layout_marginTop="14dp"
+                                android:letterSpacing="0.05"
+                                android:text="SHOP QR #2 (OPTIONAL)"
+                                android:textColor="@color/text_muted"
+                                android:textSize="11sp"
                                 android:textStyle="bold" />
 
                             <EditText
                                 android:id="@+id/etQr2Input"
                                 android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
+                                android:layout_height="44dp"
+                                android:layout_marginTop="6dp"
                                 android:background="@drawable/bg_input"
                                 android:hint="Optional 2nd QR link or UPI ID"
-                                android:padding="10dp"
+                                android:paddingStart="12dp"
+                                android:paddingEnd="12dp"
                                 android:textColor="@color/text_primary"
                                 android:textColorHint="@color/text_muted"
                                 android:textSize="13sp" />
@@ -623,24 +709,24 @@
                             <Spinner
                                 android:id="@+id/spQr2AppFilter"
                                 android:layout_width="match_parent"
-                                android:layout_height="42dp"
+                                android:layout_height="44dp"
                                 android:layout_marginTop="6dp"
                                 android:background="@drawable/bg_input" />
 
-                            <CheckBox
+                            <androidx.appcompat.widget.SwitchCompat
                                 android:id="@+id/cbStrictQr"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="6dp"
-                                android:text="Strictly require QR UPI ID / Name match"
+                                android:layout_marginTop="10dp"
+                                android:text="Strictly match QR UPI ID or Shop Name"
                                 android:textColor="@color/text_primary"
-                                android:textSize="12sp" />
+                                android:textSize="13sp" />
 
                             <Button
                                 android:id="@+id/btnSaveQrFilter"
                                 android:layout_width="match_parent"
-                                android:layout_height="44dp"
-                                android:layout_marginTop="8dp"
+                                android:layout_height="46dp"
+                                android:layout_marginTop="12dp"
                                 android:background="@drawable/bg_btn_primary"
                                 android:text="Save Filter Settings"
                                 android:textAllCaps="false"
@@ -651,85 +737,110 @@
                                 android:id="@+id/tvQrSavedSummary"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
+                                android:layout_marginTop="10dp"
                                 android:textColor="@color/emerald"
                                 android:textSize="12sp" />
 
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="10dp"
-                                android:text="Recent Detected Credits (Local Only)"
-                                android:textColor="@color/text_primary"
-                                android:textSize="12sp"
+                                android:layout_marginTop="12dp"
+                                android:letterSpacing="0.05"
+                                android:text="RECENT DETECTED CREDITS (LOCAL)"
+                                android:textColor="@color/text_muted"
+                                android:textSize="11sp"
                                 android:textStyle="bold" />
 
                             <TextView
                                 android:id="@+id/tvDiagLog"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="4dp"
+                                android:layout_marginTop="6dp"
                                 android:background="@drawable/bg_input"
-                                android:padding="10dp"
+                                android:padding="12dp"
                                 android:text="No payment notifications detected yet."
                                 android:textColor="@color/text_muted"
                                 android:textSize="11sp" />
                         </LinearLayout>
                     </LinearLayout>
 
-                    <!-- SOUND SETTINGS (Both Apps - Voice/Language) -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginBottom="8dp"
+                        android:letterSpacing="0.08"
+                        android:text="VOICE &amp; LANGUAGE"
+                        android:textColor="@color/text_muted"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <!-- SOUND SETTINGS -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginBottom="12dp"
+                        android:layout_marginBottom="14dp"
                         android:background="@drawable/bg_card"
+                        android:elevation="2dp"
                         android:orientation="vertical"
-                        android:padding="16dp">
+                        android:padding="18dp">
 
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Language &amp; Voice"
-                            android:textColor="@color/text_primary"
-                            android:textSize="15sp"
+                            android:letterSpacing="0.05"
+                            android:text="LANGUAGE"
+                            android:textColor="@color/text_muted"
+                            android:textSize="11sp"
                             android:textStyle="bold" />
 
                         <Spinner
                             android:id="@+id/spVoiceLang"
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:layout_marginTop="8dp"
+                            android:layout_height="46dp"
+                            android:layout_marginTop="6dp"
                             android:background="@drawable/bg_input" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="12dp"
+                            android:letterSpacing="0.05"
+                            android:text="VOICE STYLE"
+                            android:textColor="@color/text_muted"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
 
                         <Spinner
                             android:id="@+id/spVoicePreset"
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:layout_marginTop="8dp"
+                            android:layout_height="46dp"
+                            android:layout_marginTop="6dp"
                             android:background="@drawable/bg_input" />
 
-                        <CheckBox
+                        <androidx.appcompat.widget.SwitchCompat
                             android:id="@+id/cbShortPhrase"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
+                            android:layout_marginTop="12dp"
                             android:text="Short announcement (amount only)"
                             android:textColor="@color/text_primary"
-                            android:textSize="13sp" />
+                            android:textSize="14sp" />
 
-                        <CheckBox
+                        <androidx.appcompat.widget.SwitchCompat
                             android:id="@+id/cbSpeakLocally"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
                             android:text="Also speak aloud on Counter phone"
                             android:textColor="@color/text_primary"
-                            android:textSize="13sp" />
+                            android:textSize="14sp" />
 
                         <Button
                             android:id="@+id/btnSaveVoiceSms"
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:layout_marginTop="10dp"
+                            android:layout_height="46dp"
+                            android:layout_marginTop="14dp"
                             android:background="@drawable/bg_btn_primary"
                             android:text="Save Voice Settings"
                             android:textAllCaps="false"
@@ -737,37 +848,41 @@
                             android:textStyle="bold" />
                     </LinearLayout>
 
-                    <!-- STORE RESET / DISCONNECT -->
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="4dp"
+                        android:layout_marginBottom="8dp"
+                        android:letterSpacing="0.08"
+                        android:text="STORE &amp; SESSION"
+                        android:textColor="@color/text_muted"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <!-- STORE RESET / QUIT -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="16dp"
                         android:background="@drawable/bg_card"
+                        android:elevation="2dp"
                         android:orientation="vertical"
-                        android:padding="16dp">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Connection &amp; Store"
-                            android:textColor="@color/text_primary"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
+                        android:padding="18dp">
 
                         <TextView
                             android:id="@+id/tvSettingsStoreInfo"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
                             android:text="Connected to RAGAM"
-                            android:textColor="@color/text_muted"
-                            android:textSize="12sp" />
+                            android:textColor="@color/text_secondary"
+                            android:textSize="13sp"
+                            android:textStyle="bold" />
 
                         <Button
                             android:id="@+id/btnSwitchShop"
                             android:layout_width="match_parent"
-                            android:layout_height="42dp"
-                            android:layout_marginTop="10dp"
+                            android:layout_height="46dp"
+                            android:layout_marginTop="12dp"
                             android:background="@drawable/bg_btn_secondary"
                             android:text="Reset / Change Store"
                             android:textAllCaps="false"
@@ -777,9 +892,9 @@
                         <Button
                             android:id="@+id/btnQuitSettings"
                             android:layout_width="match_parent"
-                            android:layout_height="42dp"
+                            android:layout_height="46dp"
                             android:layout_marginTop="8dp"
-                            android:background="@drawable/bg_btn_secondary"
+                            android:background="@drawable/bg_pill_quit"
                             android:text="Quit App Permanently"
                             android:textAllCaps="false"
                             android:textColor="@color/danger"
@@ -790,12 +905,12 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- RAGAM Opening Splash Overlay -->
+    <!-- Aesthetic RAGAM Logo Opening Loading Screen -->
     <FrameLayout
         android:id="@+id/splashOverlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#FFFFFF"
+        android:background="#FAFBFD"
         android:clickable="true"
         android:elevation="24dp"
         android:focusable="true">
@@ -807,37 +922,103 @@
             android:gravity="center"
             android:orientation="vertical">
 
-            <ImageView
-                android:id="@+id/ivSplashLogo"
-                android:layout_width="96dp"
-                android:layout_height="96dp"
-                android:background="@drawable/bg_card"
-                android:contentDescription="RAGAM"
-                android:padding="12dp"
-                android:scaleType="fitCenter"
-                android:src="@drawable/ragam_logo" />
+            <FrameLayout
+                android:layout_width="220dp"
+                android:layout_height="220dp">
+
+                <View
+                    android:id="@+id/splashGlow"
+                    android:layout_width="220dp"
+                    android:layout_height="220dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/bg_splash_glow" />
+
+                <View
+                    android:id="@+id/splashRing2"
+                    android:layout_width="172dp"
+                    android:layout_height="172dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/bg_splash_ring" />
+
+                <View
+                    android:id="@+id/splashRing1"
+                    android:layout_width="136dp"
+                    android:layout_height="136dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/bg_splash_ring" />
+
+                <ImageView
+                    android:id="@+id/ivSplashLogo"
+                    android:layout_width="104dp"
+                    android:layout_height="104dp"
+                    android:layout_gravity="center"
+                    android:background="@drawable/bg_splash_medallion"
+                    android:contentDescription="RAGAM"
+                    android:elevation="12dp"
+                    android:padding="16dp"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ragam_logo" />
+            </FrameLayout>
 
             <TextView
                 android:id="@+id/tvSplashTitle"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:letterSpacing="0.18"
+                android:layout_marginTop="4dp"
+                android:letterSpacing="0.28"
                 android:text="RAGAM"
                 android:textColor="@color/text_primary"
-                android:textSize="22sp"
+                android:textSize="26sp"
                 android:textStyle="bold" />
 
             <TextView
                 android:id="@+id/tvSplashSub"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:letterSpacing="0.28"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_badge_verified"
+                android:letterSpacing="0.22"
+                android:paddingStart="14dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="4dp"
                 android:text="SOUNDBOX"
                 android:textColor="@color/emerald"
                 android:textSize="11sp"
                 android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Bottom Loading Sweep Bar -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="48dp"
+            android:gravity="center"
+            android:orientation="vertical">
+
+            <FrameLayout
+                android:layout_width="148dp"
+                android:layout_height="4dp"
+                android:background="@drawable/bg_loader_track"
+                android:clipToOutline="true">
+
+                <View
+                    android:id="@+id/splashLoaderBar"
+                    android:layout_width="56dp"
+                    android:layout_height="match_parent"
+                    android:background="@drawable/bg_loader_bar" />
+            </FrameLayout>
+
+            <TextView
+                android:id="@+id/tvSplashLoadingHint"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:letterSpacing="0.08"
+                android:text="Starting RAGAM..."
+                android:textColor="@color/text_muted"
+                android:textSize="11sp" />
         </LinearLayout>
     </FrameLayout>
 </FrameLayout>

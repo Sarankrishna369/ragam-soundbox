@@ -24,13 +24,13 @@ import android.view.View
 import android.view.animation.OvershootInterpolator
 import android.widget.ArrayAdapter
 import android.widget.Button
-import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SwitchCompat
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -80,20 +80,20 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
     private lateinit var llHistoryContainer: LinearLayout
 
     // Settings Views
-    private lateinit var cbAllowBankCredit: CheckBox
+    private lateinit var cbAllowBankCredit: SwitchCompat
     private lateinit var etAccountKeyword: EditText
     private lateinit var etQrInput: EditText
     private lateinit var spQrAppFilter: Spinner
     private lateinit var etQr2Input: EditText
     private lateinit var spQr2AppFilter: Spinner
-    private lateinit var cbStrictQr: CheckBox
+    private lateinit var cbStrictQr: SwitchCompat
     private lateinit var tvQrSavedSummary: TextView
     private lateinit var tvDiagLog: TextView
 
     private lateinit var spVoiceLang: Spinner
     private lateinit var spVoicePreset: Spinner
-    private lateinit var cbShortPhrase: CheckBox
-    private lateinit var cbSpeakLocally: CheckBox
+    private lateinit var cbShortPhrase: SwitchCompat
+    private lateinit var cbSpeakLocally: SwitchCompat
     private lateinit var tvWebsiteLink: TextView
     private lateinit var tvSettingsStoreInfo: TextView
 
@@ -236,36 +236,63 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
 
     private fun playSplashAnimation() {
         val overlay = findViewById<View>(R.id.splashOverlay)
+        val glow = findViewById<View>(R.id.splashGlow)
+        val ring1 = findViewById<View>(R.id.splashRing1)
+        val ring2 = findViewById<View>(R.id.splashRing2)
         val logo = findViewById<View>(R.id.ivSplashLogo)
         val title = findViewById<View>(R.id.tvSplashTitle)
         val sub = findViewById<View>(R.id.tvSplashSub)
+        val loaderBar = findViewById<View>(R.id.splashLoaderBar)
 
-        logo.scaleX = 0.72f
-        logo.scaleY = 0.72f
+        glow.alpha = 0f
+        glow.scaleX = 0.6f
+        glow.scaleY = 0.6f
+        ring1.alpha = 0f
+        ring1.scaleX = 0.75f
+        ring1.scaleY = 0.75f
+        ring2.alpha = 0f
+        ring2.scaleX = 0.7f
+        ring2.scaleY = 0.7f
+        logo.scaleX = 0.68f
+        logo.scaleY = 0.68f
         logo.alpha = 0f
         title.alpha = 0f
-        title.translationY = 18f
+        title.translationY = 20f
         sub.alpha = 0f
-        sub.translationY = 18f
+        sub.translationY = 16f
 
+        glow.animate().alpha(1f).scaleX(1.05f).scaleY(1.05f).setDuration(750).start()
         logo.animate()
             .scaleX(1f)
             .scaleY(1f)
             .alpha(1f)
-            .setDuration(550)
-            .setInterpolator(OvershootInterpolator(1.3f))
+            .setDuration(600)
+            .setInterpolator(OvershootInterpolator(1.25f))
             .start()
 
-        title.animate().alpha(1f).translationY(0f).setStartDelay(220).setDuration(400).start()
-        sub.animate().alpha(1f).translationY(0f).setStartDelay(340).setDuration(400).start()
+        ring1.animate().alpha(0.85f).scaleX(1.18f).scaleY(1.18f).setStartDelay(120).setDuration(850).withEndAction {
+            ring1.animate().alpha(0f).scaleX(1.35f).scaleY(1.35f).setDuration(350).start()
+        }.start()
+
+        ring2.animate().alpha(0.55f).scaleX(1.22f).scaleY(1.22f).setStartDelay(260).setDuration(900).withEndAction {
+            ring2.animate().alpha(0f).scaleX(1.4f).scaleY(1.4f).setDuration(350).start()
+        }.start()
+
+        title.animate().alpha(1f).translationY(0f).setStartDelay(200).setDuration(420).start()
+        sub.animate().alpha(1f).translationY(0f).setStartDelay(320).setDuration(420).start()
+
+        loaderBar.translationX = -150f
+        loaderBar.animate().translationX(280f).setStartDelay(140).setDuration(1150).start()
 
         Handler(Looper.getMainLooper()).postDelayed({
             overlay.animate()
                 .alpha(0f)
-                .setDuration(350)
+                .scaleX(1.02f)
+                .scaleY(1.02f)
+                .setDuration(380)
                 .withEndAction { overlay.visibility = View.GONE }
                 .start()
-        }, 1050)
+        }, 1350)
     }
 
     private fun bindViews() {
@@ -640,21 +667,21 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(30, 24, 30, 24)
+                setPadding(40, 28, 40, 28)
             }
 
             val (badgeChar, badgeColor) = getAppBadgeStyle(tx.app)
             val avatar = TextView(this).apply {
                 text = badgeChar
                 setTextColor(Color.WHITE)
-                textSize = 13f
+                textSize = 14f
                 setTypeface(null, Typeface.BOLD)
                 gravity = Gravity.CENTER
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(badgeColor)
                 }
-                layoutParams = LinearLayout.LayoutParams(96, 96).apply { marginEnd = 24 }
+                layoutParams = LinearLayout.LayoutParams(104, 104).apply { marginEnd = 28 }
             }
 
             val left = LinearLayout(this).apply {
@@ -665,7 +692,7 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
             val tvSender = TextView(this).apply {
                 text = tx.sender
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_primary))
-                textSize = 14f
+                textSize = 15f
                 setTypeface(null, Typeface.BOLD)
             }
 
@@ -674,7 +701,7 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
                 val utrPart = if (!tx.utr.isNullOrBlank()) " • ${tx.utr}" else ""
                 text = "${tx.app} • $tag$utrPart"
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.text_muted))
-                textSize = 11f
+                textSize = 12f
             }
 
             left.addView(tvSender)
@@ -683,7 +710,7 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
             val tvAmt = TextView(this).apply {
                 text = "+${formatInr(tx.amount)}"
                 setTextColor(ContextCompat.getColor(this@MainActivity, R.color.emerald))
-                textSize = 16f
+                textSize = 17f
                 setTypeface(null, Typeface.BOLD)
             }
 
@@ -694,8 +721,11 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
 
             if (idx < visibleList.lastIndex) {
                 val divider = View(this).apply {
-                    setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.border_dark))
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 2)
+                    setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.divider_soft))
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 2).apply {
+                        marginStart = 40
+                        marginEnd = 40
+                    }
                 }
                 llHistoryContainer.addView(divider)
             }
