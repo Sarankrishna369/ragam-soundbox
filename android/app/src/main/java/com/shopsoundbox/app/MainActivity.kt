@@ -1,11 +1,13 @@
 package com.shopsoundbox.app
 
 import android.Manifest
+import android.content.BroadcastReceiver
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -105,12 +107,18 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
     private lateinit var spVoicePreset: Spinner
     private lateinit var cbShortPhrase: CheckBox
     private lateinit var cbSpeakLocally: CheckBox
-    private lateinit var cbSmsBackup: CheckBox
-    private lateinit var etSmsTarget: EditText
+    private lateinit var tvDiagLog: TextView
     private lateinit var tvWebsiteLink: TextView
     private lateinit var tvPairingCode: TextView
 
+    private val diagReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            refreshDiagLog()
+        }
+    }
+
     private val qrFilterKeys = listOf(
+        "all_upi",
         "auto",
         "business_only",
         "phonepe_business",
@@ -119,20 +127,19 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
         "gpay",
         "phonepe",
         "paytm",
-        "bhim",
-        "all_upi"
+        "bhim"
     )
     private val qrFilterLabels = listOf(
+        "All UPI Apps (GPay / PhonePe / Paytm / Biz)",
         "Auto-detect from QR link",
-        "Business Apps (GPay/PhonePe/Paytm Biz)",
+        "Business Apps Only (GPay/PhonePe/Paytm Biz)",
         "PhonePe Business QR",
         "GPay for Business QR",
         "Paytm for Business QR",
         "Google Pay (Regular / Biz)",
         "PhonePe (Regular / Biz)",
         "Paytm (Regular / Biz)",
-        "BHIM UPI",
-        "All UPI Apps"
+        "BHIM UPI"
     )
     private val qr2FilterKeys = listOf("none") + qrFilterKeys
     private val qr2FilterLabels = listOf("None (Only 1 QR)") + qrFilterLabels
@@ -198,6 +205,14 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
             showSetup()
         }
 
+        val filter = IntentFilter(UpiNotificationListener.ACTION_DIAG_UPDATED)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(diagReceiver, filter, RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(diagReceiver, filter)
+        }
+
         playSplashAnimation()
     }
 
@@ -250,10 +265,15 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
         super.onResume()
         if (prefs.isConfigured()) {
             refreshListenerBanner()
+            refreshDiagLog()
         }
     }
 
     override fun onDestroy() {
+        try {
+            unregisterReceiver(diagReceiver)
+        } catch (_: Exception) {
+        }
         if (bound) {
             fgService?.setUiListener(null)
             unbindService(serviceConn)
@@ -315,8 +335,7 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
         spVoicePreset = findViewById(R.id.spVoicePreset)
         cbShortPhrase = findViewById(R.id.cbShortPhrase)
         cbSpeakLocally = findViewById(R.id.cbSpeakLocally)
-        cbSmsBackup = findViewById(R.id.cbSmsBackup)
-        etSmsTarget = findViewById(R.id.etSmsTarget)
+        tvDiagLog = findViewById(R.id.tvDiagLog)
         tvWebsiteLink = findViewById(R.id.tvWebsiteLink)
         tvPairingCode = findViewById(R.id.tvPairingCode)
     }
@@ -534,12 +553,7 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
             prefs.voicePreset = voicePresetKeys.getOrElse(spVoicePreset.selectedItemPosition) { "phonepe_female" }
             prefs.shortPhrase = cbShortPhrase.isChecked
             prefs.speakLocally = cbSpeakLocally.isChecked
-            prefs.smsBackupEnabled = cbSmsBackup.isChecked
-            prefs.smsTargetPhone = etSmsTarget.text.toString().trim()
-            if (prefs.smsBackupEnabled) {
-                requestSmsPermissionsIfNeeded()
-            }
-            toast("Sound & SMS settings saved ✓")
+            toast("Sound settings saved ✓")
         }
 
         findViewById<Button>(R.id.btnCopyWebLink).setOnClickListener {
@@ -654,8 +668,7 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
         spVoicePreset.setSelection(voicePresetKeys.indexOf(prefs.voicePreset).coerceAtLeast(0))
         cbShortPhrase.isChecked = prefs.shortPhrase
         cbSpeakLocally.isChecked = prefs.speakLocally
-        cbSmsBackup.isChecked = prefs.smsBackupEnabled
-        etSmsTarget.setText(prefs.smsTargetPhone)
+        refreshDiagLog()
 
         val pinInfo = if (prefs.shopPin.isNotBlank()) " • PIN: ${prefs.shopPin}" else ""
         tvWebsiteLink.text = "Store ID: ${prefs.shopId}$pinInfo"
@@ -703,6 +716,15 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
             tvStepListenerStatus.text = "Tap 'Allow UPI Alerts' to read GPay / PhonePe / Paytm"
             tvStepListenerStatus.setTextColor(ContextCompat.getColor(this, R.color.amber))
             btnGrantListener.text = "Allow UPI Alerts"
+        }
+    }
+
+    private fun refreshDiagLog() {
+        val logs = prefs.getDiagLogs()
+        tvDiagLog.text = if (logs.isEmpty()) {
+            "No UPI notifications detected yet. Pay ₹1 on your QR to test."
+        } else {
+            logs.joinToString("\n")
         }
     }
 
@@ -904,19 +926,6 @@ class MainActivity : AppCompatActivity(), ShopSyncClient.EventsListener {
             ) {
                 ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
             }
-        }
-    }
-
-    private fun requestSmsPermissionsIfNeeded() {
-        val needed = mutableListOf<String>()
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
-            needed.add(Manifest.permission.SEND_SMS)
-        }
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECEIVE_SMS) != PackageManager.PERMISSION_GRANTED) {
-            needed.add(Manifest.permission.RECEIVE_SMS)
-        }
-        if (needed.isNotEmpty()) {
-            ActivityCompat.requestPermissions(this, needed.toTypedArray(), 1002)
         }
     }
 }

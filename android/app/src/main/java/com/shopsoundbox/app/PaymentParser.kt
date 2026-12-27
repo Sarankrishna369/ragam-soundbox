@@ -20,16 +20,36 @@ object PaymentParser {
         "com.phonepe.app.business" to "PhonePe Business",
         "net.one97.paytm" to "Paytm",
         "com.paytm.business" to "Paytm Business",
+        "com.one97.paytm.business" to "Paytm Business",
+        "com.paytm.merchants" to "Paytm Business",
+        "com.bharatpe.merchant" to "BharatPe",
         "in.org.npci.upiapp" to "BHIM",
         "com.amazon.mShop.android.shopping" to "Amazon Pay",
+        "in.amazon.mShop.android.shopping" to "Amazon Pay",
         "com.fampay.in" to "FamPay",
-        "com.whatsapp" to "WhatsApp Pay"
+        "com.whatsapp" to "WhatsApp Pay",
+        "com.dreamplug.androidapp" to "CRED",
+        "money.super.payments" to "SuperMoney",
+        "com.naviapp" to "Navi UPI",
+        "com.freecharge.android" to "Freecharge",
+        "com.mobikwik_new" to "MobiKwik",
+        "com.csam.icici.bank.imobile" to "iMobile",
+        "com.sbi.lotusintouch" to "YONO SBI",
+        "com.sbi.upi" to "BHIM SBI Pay",
+        "com.snapwork.hdfc" to "HDFC Bank",
+        "com.axis.mobile" to "Axis Mobile",
+        "com.upi.axispay" to "Axis Pay",
+        "com.fedmobile" to "FedMobile",
+        "com.canarabank.mobility" to "Canara ai1"
     )
 
     private val BUSINESS_PACKAGES = setOf(
         "com.google.android.apps.nbu.paisa.merchant",
         "com.phonepe.app.business",
-        "com.paytm.business"
+        "com.paytm.business",
+        "com.one97.paytm.business",
+        "com.paytm.merchants",
+        "com.bharatpe.merchant"
     )
 
     private val REJECT_PATTERNS = listOf(
@@ -37,18 +57,18 @@ object PaymentParser {
         Regex("""\b(declined|failed|unsuccessful|expired|cancelled|canceled|reversed|pending|processing|timed\s*out)\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(otp|one[\s-]*time\s*password|verification\s*code|cvv|mpin|upi\s*pin)\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(debited|withdrawn|spent|deducted|you\s*paid|you\s*sent|paid\s*to|sent\s*to|transferred\s*to|transfer\s*to|auto[\s-]*pay|mandate|recharge\s*successful|bill\s*paid)\b""", RegexOption.IGNORE_CASE),
-        Regex("""\b(cashback\s*offer|win\s*up\s*to|flat\s*\d+%\s*off|scratch\s*card|reward\s*unlocked)\b""", RegexOption.IGNORE_CASE)
+        Regex("""\b(cashback\s*offer|win\s*up\s*to|flat\s*\d+%\s*off|scratch\s*card|reward\s*unlocked|settle(?:d|ment)\s*(?:to|initiated))\b""", RegexOption.IGNORE_CASE)
     )
 
     private val CREDIT_PATTERN = Regex(
-        """\b(received|credited|paid\s*you|has\s*paid\s*you|paid\s*by|money\s*received|payment\s*received|credited\s*by|credited\s*to|deposited)\b""",
+        """\b(received|credited|paid\s*you|has\s*paid|paid\s*by|money\s*received|payment\s*received|credited\s*by|credited\s*to|deposited|payment\s*of)\b""",
         RegexOption.IGNORE_CASE
     )
 
     private val AMOUNT_REGEX = Regex("""(?:₹|rs\.?|inr)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""", RegexOption.IGNORE_CASE)
 
     private val SENDER_PATTERNS = listOf(
-        Regex("""^([A-Za-z][A-Za-z0-9 ._-]{1,35}?)\s+(?:has\s+)?paid\s+you\b""", RegexOption.IGNORE_CASE),
+        Regex("""^([A-Za-z][A-Za-z0-9 ._-]{1,35}?)\s+(?:has\s+)?paid\b""", RegexOption.IGNORE_CASE),
         Regex("""\b(?:received|credited|payment\s*received|money\s*received)[^.\n]*?\bfrom\s+([A-Za-z0-9][A-Za-z0-9 .@_+-]{1,40}?)(?=\s+(?:via|on|in|into|to|at|for|ref(?:no)?|utr|rrn|txn|upi|with|successful)\b|[.,!?\n]|$)""", RegexOption.IGNORE_CASE),
         Regex("""\bfrom\s+([A-Za-z0-9][A-Za-z0-9 .@_+-]{1,40}?)(?=\s+(?:via|on|in|into|to|at|for|ref(?:no)?|utr|rrn|txn|upi|with|successful)\b|[.,!?\n]|$)""", RegexOption.IGNORE_CASE),
         Regex("""\bpaid\s+by\s+([A-Za-z0-9][A-Za-z0-9 .@_+-]{1,40}?)(?=\s+(?:via|on|in|into|to|at|for|ref(?:no)?|utr|rrn|txn|upi|with|successful)\b|[.,!?\n]|$)""", RegexOption.IGNORE_CASE)
@@ -68,10 +88,15 @@ object PaymentParser {
             pkg.contains("sms")
     }
 
-    fun isKnownUpiOrSmsPackage(packageName: String): Boolean {
+    fun isKnownUpiPackage(packageName: String): Boolean {
         val pkg = packageName.lowercase(Locale.ROOT)
-        if (PACKAGE_APP_MAP.containsKey(pkg)) return true
-        return isSmsPackage(pkg)
+        if (isSmsPackage(pkg)) return false
+        return PACKAGE_APP_MAP.containsKey(pkg) ||
+            pkg.contains("paisa") ||
+            pkg.contains("phonepe") ||
+            pkg.contains("paytm") ||
+            pkg.contains("bharatpe") ||
+            pkg.contains("upi")
     }
 
     private fun slotMatches(
@@ -83,14 +108,14 @@ object PaymentParser {
         if (slot.appFilter == "none") return false
 
         val pkgMatch = when (slot.appFilter) {
-            "all_upi" -> PACKAGE_APP_MAP.containsKey(pkg) || isSmsPackage(pkg)
+            "all_upi" -> isKnownUpiPackage(pkg)
             "business_only" -> pkg in BUSINESS_PACKAGES
             "gpay_business" -> pkg == "com.google.android.apps.nbu.paisa.merchant"
             "phonepe_business" -> pkg == "com.phonepe.app.business"
-            "paytm_business" -> pkg == "com.paytm.business"
+            "paytm_business" -> pkg in setOf("com.paytm.business", "com.one97.paytm.business", "com.paytm.merchants")
             "gpay" -> pkg == "com.google.android.apps.nbu.paisa.user" || pkg == "com.google.android.apps.nbu.paisa.merchant"
             "phonepe" -> pkg == "com.phonepe.app" || pkg == "com.phonepe.app.business"
-            "paytm" -> pkg == "net.one97.paytm" || pkg == "com.paytm.business"
+            "paytm" -> pkg == "net.one97.paytm" || pkg in setOf("com.paytm.business", "com.one97.paytm.business", "com.paytm.merchants")
             "bhim" -> pkg == "in.org.npci.upiapp"
             else -> false
         }
@@ -107,8 +132,8 @@ object PaymentParser {
 
     fun matchesQrFilter(packageName: String, title: String, text: String, filter: QrFilterConfig): Pair<Boolean, String> {
         val pkg = packageName.lowercase(Locale.ROOT)
-        if (filter.ignoreBankSms && isSmsPackage(pkg)) {
-            return false to "Ignored Bank SMS (Store QR filter enabled)"
+        if (isSmsPackage(pkg)) {
+            return false to "SMS/OTP blocked for security"
         }
 
         val combinedLower = "$title $text".lowercase(Locale.ROOT)
@@ -116,7 +141,7 @@ object PaymentParser {
         val match2 = slotMatches(pkg, combinedLower, filter.qr2, filter.strictMatch)
 
         if (!match1 && !match2) {
-            return false to "Filtered out: notification does not match QR #1 or QR #2"
+            return false to "Filtered out by Store QR ($pkg)"
         }
         return true to ""
     }
@@ -133,13 +158,14 @@ object PaymentParser {
             combined.contains("phonepe") -> "PhonePe"
             combined.contains("paytm for business") || combined.contains("paytm business") -> "Paytm Business"
             combined.contains("paytm") -> "Paytm"
+            combined.contains("bharatpe") -> "BharatPe"
             combined.contains("bhim") -> "BHIM"
-            combined.contains("a/c") || combined.contains("acct") || combined.contains("credited") -> "Bank SMS"
             else -> "UPI"
         }
     }
 
     fun parse(packageName: String, title: String, text: String): ParsedNotification {
+        val pkg = packageName.trim().lowercase(Locale.ROOT)
         val safeTitle = title.trim()
         val safeText = text.trim()
         val combined = "$safeTitle $safeText".trim()
@@ -147,18 +173,20 @@ object PaymentParser {
 
         for (p in REJECT_PATTERNS) {
             if (p.containsMatchIn(combined)) {
-                return ParsedNotification(true, "Rejected outgoing/request/OTP rule")
+                return ParsedNotification(true, "Rejected outgoing/request/OTP")
             }
         }
 
-        if (Regex("""\bpaid\b""", RegexOption.IGNORE_CASE).containsMatchIn(combined) &&
-            !Regex("""\b(paid\s+you|paid\s+by|received|credited|deposited)\b""", RegexOption.IGNORE_CASE).containsMatchIn(combined)
-        ) {
-            return ParsedNotification(true, "Outgoing payment wording")
-        }
-
-        if (!CREDIT_PATTERN.containsMatchIn(combined)) {
-            return ParsedNotification(true, "No credit indicator")
+        val isBizApp = pkg in BUSINESS_PACKAGES
+        if (!isBizApp) {
+            if (Regex("""\bpaid\b""", RegexOption.IGNORE_CASE).containsMatchIn(combined) &&
+                !Regex("""\b(paid\s+you|has\s+paid|paid\s+by|received|credited|deposited)\b""", RegexOption.IGNORE_CASE).containsMatchIn(combined)
+            ) {
+                return ParsedNotification(true, "Outgoing payment wording")
+            }
+            if (!CREDIT_PATTERN.containsMatchIn(combined)) {
+                return ParsedNotification(true, "No credit indicator")
+            }
         }
 
         val amtMatch = AMOUNT_REGEX.find(combined) ?: return ParsedNotification(true, "No rupee amount found")
@@ -176,7 +204,7 @@ object PaymentParser {
                     val cleaned = m.groupValues[1]
                         .replace(Regex("""\s+"""), " ")
                         .trim('-', ':', '.', ' ')
-                    if (cleaned.isNotBlank() && !Regex("""^(upi|customer|user|a/c|account)$""", RegexOption.IGNORE_CASE).matches(cleaned)) {
+                    if (cleaned.isNotBlank() && !Regex("""^(upi|customer|user|a/c|account|payment|money)$""", RegexOption.IGNORE_CASE).matches(cleaned)) {
                         sender = cleaned.take(48)
                         break@outer
                     }

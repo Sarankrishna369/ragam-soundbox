@@ -5,10 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
-import android.content.BroadcastReceiver
-import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
@@ -27,23 +24,6 @@ class SoundboxForegroundService : Service(), ShopSyncClient.EventsListener {
     private var uiListener: ShopSyncClient.EventsListener? = null
     private val spokenIds = HashSet<String>()
 
-    private val smsReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            if (intent.action != SmsBackupReceiver.ACTION_SMS_PAYMENT_RECEIVED) return
-            val tx = PaymentEvent(
-                id = intent.getStringExtra("id") ?: return,
-                amount = intent.getDoubleExtra("amount", 0.0),
-                sender = intent.getStringExtra("sender") ?: "Customer",
-                app = intent.getStringExtra("app") ?: "SMS",
-                utr = intent.getStringExtra("utr")?.takeIf { it.isNotBlank() },
-                verified = true,
-                source = "sms_backup",
-                timestamp = intent.getStringExtra("timestamp") ?: ""
-            )
-            onNewPayment(tx, 0.0, 0)
-        }
-    }
-
     override fun onCreate() {
         super.onCreate()
         prefs = SoundboxPrefs(applicationContext)
@@ -51,14 +31,6 @@ class SoundboxForegroundService : Service(), ShopSyncClient.EventsListener {
         speaker = SoundboxSpeaker(applicationContext, prefs)
         syncClient.setListener(this)
         createChannel()
-
-        val filter = IntentFilter(SmsBackupReceiver.ACTION_SMS_PAYMENT_RECEIVED)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(smsReceiver, filter, RECEIVER_NOT_EXPORTED)
-        } else {
-            @Suppress("DEPRECATION")
-            registerReceiver(smsReceiver, filter)
-        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -70,10 +42,6 @@ class SoundboxForegroundService : Service(), ShopSyncClient.EventsListener {
     override fun onBind(intent: Intent?): IBinder = binder
 
     override fun onDestroy() {
-        try {
-            unregisterReceiver(smsReceiver)
-        } catch (_: Exception) {
-        }
         syncClient.disconnectWebSocket()
         speaker.shutdown()
         super.onDestroy()
@@ -81,10 +49,6 @@ class SoundboxForegroundService : Service(), ShopSyncClient.EventsListener {
 
     fun setUiListener(listener: ShopSyncClient.EventsListener?) {
         uiListener = listener
-    }
-
-    fun reconnect() {
-        syncClient.connectWebSocket()
     }
 
     fun testSpeak(payment: PaymentEvent) {
@@ -126,7 +90,7 @@ class SoundboxForegroundService : Service(), ShopSyncClient.EventsListener {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Shop Soundbox Live Service",
+                "RAGAM Soundbox Live Service",
                 NotificationManager.IMPORTANCE_LOW
             )
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)

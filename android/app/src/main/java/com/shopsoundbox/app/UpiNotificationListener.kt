@@ -4,8 +4,10 @@ import android.app.Notification
 import android.content.Intent
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
-import android.telephony.SmsManager
 import android.util.Log
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 class UpiNotificationListener : NotificationListenerService() {
@@ -13,6 +15,7 @@ class UpiNotificationListener : NotificationListenerService() {
     private lateinit var prefs: SoundboxPrefs
     private lateinit var syncClient: ShopSyncClient
     private val recentHashes = ConcurrentHashMap<String, Long>()
+    private val timeFmt = SimpleDateFormat("hh:mm a", Locale.US)
 
     override fun onCreate() {
         super.onCreate()
@@ -22,80 +25,76 @@ class UpiNotificationListener : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
-        if (prefs.role != "sender" || !prefs.isConfigured()) return
+        if (!BuildConfig.IS_COUNTER_APP || !prefs.isConfigured()) return
 
         val pkg = sbn.packageName ?: return
         if (pkg == applicationContext.packageName) return
-        if (!PaymentParser.isKnownUpiOrSmsPackage(pkg)) return
+        if (!PaymentParser.isKnownUpiPackage(pkg)) return
 
         val extras = sbn.notification?.extras ?: return
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
-        val text = bigText.ifBlank {
-            extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
-        }
+        val mainText = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty()
+        val lines = extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)
+            ?.joinToString(" ") { it?.toString().orEmpty() }
+            .orEmpty()
 
-        // 1. Check QR / Business App filter
+        val text = listOf(bigText, mainText, subText, lines)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .joinToString(" ")
+
+        val appLabel = PaymentParser.detectApp(pkg, title, text)
+        val ts = timeFmt.format(Date())
+
+        // 1. Check Store QR filter
         val qrFilter = prefs.getQrFilter()
         val (matchesQr, filterReason) = PaymentParser.matchesQrFilter(pkg, title, text, qrFilter)
         if (!matchesQr) {
-            Log.d("ShopSoundbox", filterReason)
+            recordDiag("$ts • $appLabel • $filterReason")
             return
         }
 
-        // 2. Parse payment & enforce anti-scam rules
+        // 2. Parse payment & strictly block OTPs/requests/debits locally (never sent to server)
         val parsed = PaymentParser.parse(pkg, title, text)
         if (parsed.ignored) {
-            Log.d("ShopSoundbox", "Ignored: ${parsed.reason}")
+            recordDiag("$ts • $appLabel • Skipped (${parsed.reason})")
             return
         }
 
-        // 3. Local short-window deduplication (15s)
+        // 3. Short-window deduplication (12s)
         val dedupeKey = "${parsed.amount}|${parsed.sender.lowercase()}|${parsed.utr ?: parsed.app}"
         val now = System.currentTimeMillis()
         val prev = recentHashes[dedupeKey]
-        if (prev != null && now - prev < 15_000L) return
+        if (prev != null && now - prev < 12_000L) return
         recentHashes[dedupeKey] = now
 
-        // 4. Push to Sync Server (or fallback to SMS if offline & enabled)
+        // 4. Send ONLY amount, sender, app, utr (NEVER raw text or SMS)
         syncClient.sendVerifiedPayment(
             amount = parsed.amount,
             sender = parsed.sender,
             app = parsed.app,
             utr = parsed.utr
         ) { result ->
-            result.onFailure {
-                if (prefs.smsBackupEnabled && prefs.smsTargetPhone.isNotBlank()) {
-                    sendOfflineSmsBackup(parsed)
-                }
+            result.onSuccess { status ->
+                recordDiag("$ts • ${parsed.app} • ₹${parsed.amount} -> $status ✓")
+            }.onFailure { err ->
+                recordDiag("$ts • ${parsed.app} • ₹${parsed.amount} failed: ${err.message}")
             }
         }
+    }
 
-        // Notify foreground service / UI if needed
-        val intent = Intent(ACTION_LOCAL_PAYMENT_DETECTED).apply {
+    private fun recordDiag(msg: String) {
+        Log.d("RAGAMCounter", msg)
+        prefs.appendDiagLog(msg)
+        val intent = Intent(ACTION_DIAG_UPDATED).apply {
             setPackage(packageName)
-            putExtra("amount", parsed.amount)
-            putExtra("sender", parsed.sender)
-            putExtra("app", parsed.app)
-            putExtra("utr", parsed.utr ?: "")
         }
         sendBroadcast(intent)
     }
 
-    private fun sendOfflineSmsBackup(parsed: ParsedNotification) {
-        try {
-            val safeSender = parsed.sender.replace("|", " ").take(24)
-            val safeApp = parsed.app.replace("|", " ").take(18)
-            val msg = "SBX|${parsed.amount}|$safeSender|$safeApp|${parsed.utr ?: ""}"
-            @Suppress("DEPRECATION")
-            val smsManager = SmsManager.getDefault()
-            smsManager.sendTextMessage(prefs.smsTargetPhone, null, msg, null, null)
-        } catch (e: Exception) {
-            Log.e("ShopSoundbox", "Offline SMS backup failed: ${e.message}")
-        }
-    }
-
     companion object {
-        const val ACTION_LOCAL_PAYMENT_DETECTED = "com.shopsoundbox.app.LOCAL_PAYMENT_DETECTED"
+        const val ACTION_DIAG_UPDATED = "com.shopsoundbox.app.DIAG_UPDATED"
     }
 }

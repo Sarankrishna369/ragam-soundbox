@@ -26,7 +26,7 @@ data class QrSlot(
 data class QrFilterConfig(
     val ignoreBankSms: Boolean = true,
     val strictMatch: Boolean = false,
-    val qr1: QrSlot = QrSlot(appFilter = "business_only"),
+    val qr1: QrSlot = QrSlot(appFilter = "all_upi"),
     val qr2: QrSlot = QrSlot(appFilter = "none")
 )
 
@@ -95,7 +95,7 @@ class SoundboxPrefs(context: Context) {
             rawInput = prefs.getString("qr1_raw", prefs.getString("qr_raw", "") ?: "") ?: "",
             vpa = prefs.getString("qr1_vpa", prefs.getString("qr_vpa", "") ?: "") ?: "",
             merchantName = prefs.getString("qr1_merchant", prefs.getString("qr_merchant", "") ?: "") ?: "",
-            appFilter = prefs.getString("qr1_app", "business_only") ?: "business_only"
+            appFilter = prefs.getString("qr1_app", "all_upi") ?: "all_upi"
         ),
         qr2 = QrSlot(
             rawInput = prefs.getString("qr2_raw", "") ?: "",
@@ -150,14 +150,26 @@ class SoundboxPrefs(context: Context) {
             merchant = trimmed
         }
 
-        val lower = "${vpa.lowercase()} ${trimmed.lowercase()}"
-        val suggested = when {
-            lower.contains("paytmqr") || lower.contains("@paytm") -> "paytm_business"
-            lower.contains("phonepe") || lower.startsWith("q") && lower.contains("@ybl") -> "phonepe_business"
-            lower.contains("@okbizaxis") || lower.contains("@okbizicici") || lower.contains("gpay") -> "gpay_business"
-            else -> "business_only"
+        return ParsedQr(vpa, merchant, "all_upi")
+    }
+
+    fun appendDiagLog(line: String) {
+        val existing = getDiagLogs().toMutableList()
+        existing.add(0, line)
+        val trimmed = existing.take(12)
+        val arr = JSONArray()
+        for (item in trimmed) arr.put(item)
+        prefs.edit().putString("diag_logs", arr.toString()).apply()
+    }
+
+    fun getDiagLogs(): List<String> {
+        val raw = prefs.getString("diag_logs", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).map { arr.getString(it) }
+        } catch (_: Exception) {
+            emptyList()
         }
-        return ParsedQr(vpa, merchant, suggested)
     }
 
     fun buildPairingCode(): String {
